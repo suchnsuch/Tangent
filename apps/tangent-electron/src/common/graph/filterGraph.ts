@@ -1,0 +1,65 @@
+import type { Graph, GraphEdge, GraphNode } from './graphTypes'
+
+export type OrphanMode = 'show' | 'hide' | 'only'
+
+export interface GraphFilter {
+	showTags: boolean
+	showUnresolved: boolean
+	/** When set, only notes with these ids are shown. Tag and unresolved nodes follow the notes they connect to. */
+	scope?: Set<string>
+	orphans: OrphanMode
+}
+
+export interface FilteredGraph extends Graph {
+	/** The number of distinct shown neighbors of each shown node */
+	degree: Map<string, number>
+}
+
+/**
+ * Applies a filter to a graph. Orphan status and degree are relative to what the filter shows.
+ */
+export function filterGraph(graph: Graph, filter: GraphFilter): FilteredGraph {
+	const shown = idsShownBy(graph, filter)
+	const edges = graph.edges.filter(e => shown.has(e.from) && shown.has(e.to))
+	const neighbors = neighborSets(edges)
+
+	// An orphan has no links to other shown nodes
+	const nodes = graph.nodes.filter(n => shown.has(n.id) && isInMode(filter.orphans, !neighbors.has(n.id)))
+	return {
+		nodes,
+		edges: filter.orphans === 'only' ? [] : edges,
+		degree: new Map(nodes.map(n => [n.id, neighbors.get(n.id)?.size ?? 0]))
+	}
+}
+
+/** The ids of the nodes a filter shows, before orphans are considered */
+function idsShownBy(graph: Graph, filter: GraphFilter): Set<string> {
+	const allowed = graph.nodes.filter(n => isAllowed(n, filter))
+	const notes = new Set(allowed.filter(n => n.kind === 'note').map(n => n.id))
+	// Tag and unresolved nodes are only shown when a shown note connects to them
+	const linked = new Set(graph.edges.filter(e => notes.has(e.from)).map(e => e.to))
+	return new Set(allowed.map(n => n.id).filter(id => notes.has(id) || linked.has(id)))
+}
+
+function isAllowed(node: GraphNode, filter: GraphFilter) {
+	switch (node.kind) {
+		case 'note': return !filter.scope || filter.scope.has(node.id)
+		case 'tag': return filter.showTags
+		case 'unresolved': return filter.showUnresolved
+	}
+}
+
+function isInMode(mode: OrphanMode, orphan: boolean) {
+	return mode === 'show' || orphan === (mode === 'only')
+}
+
+/** The nodes each linked node is connected to, in either direction */
+function neighborSets(edges: GraphEdge[]): Map<string, Set<string>> {
+	const linked = edges.flatMap(e => [e.from, e.to])
+	const neighbors = new Map(linked.map(id => [id, new Set<string>()]))
+	for (const { from, to } of edges) {
+		neighbors.get(from).add(to)
+		neighbors.get(to).add(from)
+	}
+	return neighbors
+}
