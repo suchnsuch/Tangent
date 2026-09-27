@@ -49,6 +49,8 @@ const log = Logger.get('workspace')
 const ioLog = Logger.get('workspace.io')
 const fileLog = Logger.get('workspace.files')
 
+const GRAPH_LAYOUT_FILENAME = 'graphLayout.json'
+
 /**
  * The Main-side workspace representation
  */
@@ -75,6 +77,8 @@ export default class Workspace {
 	private createVirtualFiles = true
 	private virtualFileHrefSet = new Set<string>()
 	private useIOQueue = false
+	/** The last graph layout save, which the next one waits for */
+	private graphLayoutWrite: Promise<void> = Promise.resolve()
 
 	/** Filters paths according to the workspace's `.tangentignore` file */
 	private readonly pathPredicate: PathPredicate
@@ -316,6 +320,45 @@ export default class Workspace {
 		else {
 			log.warn('Attempted to close an already closed workspace', this.rootPath)
 		}
+	}
+
+	/** The folder for rebuildable caches, such as the index and the graph layout */
+	get generatedPath() {
+		return path.join(this.contentsStore.files.path, Workspace.TANGENT_DIRECTORY, 'generated')
+	}
+
+	/**
+	 * Reads the graph layout, once any saves already on their way are done
+	 * @returns The saved graph layout, or null if there is none
+	 */
+	async readGraphLayout(): Promise<string> {
+		await this.graphLayoutWrite
+		try {
+			return await fs.promises.readFile(path.join(this.generatedPath, GRAPH_LAYOUT_FILENAME), 'utf8')
+		}
+		catch (err) {
+			if (err?.code !== 'ENOENT') {
+				log.warn('The graph layout could not be read', err)
+			}
+			return null
+		}
+	}
+
+	/**
+	 * Saves the graph layout. Saves run one after another, and each replaces the file in one step,
+	 * so overlapping or interrupted saves never leave a partial file.
+	 */
+	writeGraphLayout(text: string): Promise<void> {
+		const write = this.graphLayoutWrite.then(async () => {
+			await fs.promises.mkdir(this.generatedPath, { recursive: true })
+			const target = path.join(this.generatedPath, GRAPH_LAYOUT_FILENAME)
+			const temporary = target + '.tmp'
+			await fs.promises.writeFile(temporary, text)
+			await fs.promises.rename(temporary, target)
+		})
+		// A failed save doesn't stop the ones after it
+		this.graphLayoutWrite = write.catch(() => {})
+		return write
 	}
 
 	async rebuildIndex() {

@@ -16,6 +16,7 @@ import './queries'
 import './dictionary'
 import './themes'
 import './urlData'
+import './graph'
 import { FileSaveResult } from 'main/File'
 import { ClipboardItem } from 'electron'
 
