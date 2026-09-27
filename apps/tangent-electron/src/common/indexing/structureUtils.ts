@@ -1,4 +1,6 @@
-import { StructureType } from './indexTypes'
+import { implicitExtensionsMatch } from 'common/fileExtensions'
+import type { DirectoryStore, TreeNode } from 'common/trees'
+import { IndexData, StructureType } from './indexTypes'
 import type { ConnectionInfo, HeaderInfo, StructureData, TodoInfo } from './indexTypes'
 
 /**
@@ -70,4 +72,30 @@ export function diffStructure(prev: StructureData[], next: StructureData[]): Str
 	}
 
 	return { removed, added }
+}
+
+/**
+ * The links from one note to another that are worth showing as context: each distinct line once,
+ * leaving out lines that are nothing but the link itself.
+ */
+export function getLinkContexts(store: DirectoryStore, from: TreeNode, to: TreeNode): ConnectionInfo[] {
+	if (!from || !to) return []
+
+	const bareLinks = bareLinksTo(store, to)
+	const links = new Map<string, ConnectionInfo>()
+	for (const connection of IndexData.outgoingConnections(from.meta, c => c.to === to.path)) {
+		const { context } = connection
+		if (!context || bareLinks.includes(context.trim())) continue
+		if (!links.has(context)) links.set(context, connection)
+	}
+	return [...links.values()]
+}
+
+/** The ways to write a link to a note without any text around it */
+function bareLinksTo(store: DirectoryStore, to: TreeNode) {
+	const includeExtension = (type: string) => !type.match(implicitExtensionsMatch)
+	return [
+		'[[' + store.getPathToItem(to, { length: 'short', includeExtension }) + ']]',
+		'[[' + store.getPathToItem(to, { length: 'full', includeExtension }) + ']]'
+	]
 }

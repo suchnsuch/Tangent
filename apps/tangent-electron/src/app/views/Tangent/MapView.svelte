@@ -26,9 +26,9 @@ import type { RemoveFromMapCommandContext } from 'app/model/commands/RemoveFromM
 import type { ThreadHistoryItem, UpdateThreadOptions } from 'common/dataTypes/Session';
 import { isMac } from 'common/platform'
 import { createCommandHandler } from 'app/model/commands/Command'
-import { IndexData, type ConnectionInfo } from 'common/indexing/indexTypes';
+import type { ConnectionInfo } from 'common/indexing/indexTypes'
+import { getLinkContexts } from 'common/indexing/structureUtils'
 import LinkInfoView from '../summaries/LinkInfoView.svelte';
-import { implicitExtensionsMatch } from 'common/fileExtensions';
 
 const workspace = getContext('workspace') as Workspace
 
@@ -769,47 +769,15 @@ function onConnectionMouseEnter(event: MouseEvent, meta: ConnectionMeta) {
 		}
 		
 		connectionDetails = null
-		const fromNode = meta.connection.fromTreeNode
-		if (fromNode.meta?.structure) {
-			const toNode = meta.connection.toTreeNode
-
-			// We want to ignore connections that are just the link.
-			// It looks bad and doesn't add any new information
-			const shortLink = '[[' + workspace.directoryStore.getPathToItem(toNode, {
-				length: 'short',
-				includeExtension: type => !type.match(implicitExtensionsMatch)
-			}) + ']]'
-
-			const fullLink = '[[' + workspace.directoryStore.getPathToItem(toNode, {
-				length: 'full',
-				includeExtension: type => !type.match(implicitExtensionsMatch)
-			}) + ']]'
-
-			const connections = IndexData.outgoingConnections(fromNode.meta, c => {
-				if (c.to !== toNode.path) return false
-				const trimmed = c.context.trim()
-				return trimmed !== shortLink && trimmed !== fullLink
-			})
-
-			// Don't repeat contexts
-			const links: ConnectionInfo[] = []
-			const map = new Map<string, ConnectionInfo>()
-			for (const connection of connections) {
-				if (!map.has(connection.context)) {
-					map.set(connection.context, connection)
-					links.push(connection)
+		const links = getLinkContexts(workspace.directoryStore, meta.connection.fromTreeNode, meta.connection.toTreeNode)
+		if (links.length) {
+			showConnectionTimeout = setTimeout(() => {
+				connectionDetails = {
+					x: event.clientX - rect.x + view.scrollLeft,
+					y: event.clientY - rect.y + view.scrollTop + 50,
+					links
 				}
-			}
-
-			if (links.length) {
-				showConnectionTimeout = setTimeout(() => {
-					connectionDetails = {
-						x: event.clientX - rect.x + view.scrollLeft,
-						y: event.clientY - rect.y + view.scrollTop + 50,
-						links
-					}
-				}, 1000)
-			}
+			}, 1000)
 		}
 
 		if (meta.threadIndex != undefined && meta.threadIndex !== 0) {
