@@ -16,7 +16,6 @@ import './queries'
 import './dictionary'
 import './themes'
 import './urlData'
-import { shouldCloseWindow } from './windowClose'
 import { FileSaveResult } from 'main/File'
 import { ClipboardItem } from 'electron'
 
@@ -129,9 +128,10 @@ ipcMain.handle('window', (event, message, param) => {
 	if (browserWindow) {
 		switch (message) {
 			case 'close':
-				if (shouldCloseWindow(BrowserWindow.getAllWindows().length, param)) {
-					browserWindow.close()
+				if (param?.canCloseLastWindow === false && BrowserWindow.getAllWindows().length <= 1) {
+					break
 				}
+				browserWindow.close()
 				break
 			case 'toggleMaximize':
 				if (browserWindow.isFullScreen()) {
