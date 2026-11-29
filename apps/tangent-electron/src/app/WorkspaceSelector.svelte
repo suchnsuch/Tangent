@@ -49,7 +49,7 @@ function openDocumentation() {
 
 function onKeyDown(event: KeyboardEvent) {
 	if (event.key === 'Escape' && !event.defaultPrevented) {
-		api.window.close({ ifNotOnly: true })
+		api.window.close({ canCloseLastWindow: false })
 	}
 }
 </script>

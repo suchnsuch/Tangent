@@ -46,7 +46,11 @@ export default interface WindowAPI {
 	onMessage(handler: (message: UserMessage) => void)
 
 	window: {
-		close(options?: { ifNotOnly?: boolean })
+		/**
+		 * Closes the current window.
+		 * @param options.canCloseLastWindow Whether closing is allowed when this is the last open window. Defaults to `true`.
+		 */
+		close(options?: { canCloseLastWindow?: boolean })
 		toggleMaximize()
 		minimize()
 		create()

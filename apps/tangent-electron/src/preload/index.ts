@@ -81,7 +81,7 @@ const bridge: WindowApi = {
 	},
 
 	window: {
-		close(options?: { ifNotOnly?: boolean }) {
+		close(options?: { canCloseLastWindow?: boolean }) {
 			ipcRenderer.invoke('window', 'close', options)
 		},
 		minimize() {
