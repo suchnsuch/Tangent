@@ -63,22 +63,17 @@ export class DeleteSidebarItem extends SidebarCommand {
 	}
 }
 
-function findHierarchi(node: TreeNode, names: string[]) {
+function findHierarchy(node: TreeNode, names: string[]) {
   const path = []
 
   for (const name of names) {
-    node = node?.children?.find(c => (c.name + (c.fileType == 'folder' ? '' : c.fileType)) === name)
-    if (!node) break // just a safe guard
-    path.push(node)
+      node = node?.children?.find(c => (c.name + (c.fileType == 'folder' ? '' : c.fileType)) === name)
+      if (!node) break // just a safe guard
+      path.push(node)
   }
   
   return path
 }
-
-function itemIdClass(item) { // stolen from `FileTree.svelte`
-	return 'Item_' + item.localId
-}
-
 
 export class FocusSidebarItem extends WorkspaceCommand {
 	execute(): void {
@@ -90,15 +85,16 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		const relPath = this.workspace.directoryStore.pathToRelativePath(currentNode.path)
 		if (!relPath) return
 		const segments = segment(relPath)
-		const items = findHierarchi(directoryView.root, segments)
+		const items = findHierarchy(directoryView.root, segments)
 		if (!items) return
 		for (const folder of items.slice(0, -1)) {
 			if (!directoryView.isItemOpen(folder)){
 				directoryView.toggleOpen(folder)
 			}
 		}
-		
-		const container =  getLeftSidebarElement().querySelector('.scroller') as HTMLElement
+
+		const itemIdClass = (item) => 'Item_' + item.localId // logic stolen from `FileTree.svelte`
+		const container = getLeftSidebarElement().querySelector('.scroller') as HTMLElement
 		const targetClass = '.' + itemIdClass(items.at(-1))
 		const target = container.querySelector(targetClass) as HTMLElement
 		scrollTo({container, target, modeY: 'center'})
