@@ -89,7 +89,6 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		if (!relPath) return
 		const segments = segment(relPath)
 		const items = findHierarchy(directoryView.root, segments)
-		if (!items) return
 		for (const folder of items.slice(0, -1)) { // only iterate on ancestors
 			if (!directoryView.isItemOpen(folder)){
 				directoryView.toggleOpen(folder)
