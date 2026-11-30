@@ -75,7 +75,7 @@ function findHierarchi(node: TreeNode, names: string[]) {
   return path
 }
 
-function itemIdClass(item) {
+function itemIdClass(item) { // stolen from `FileTree.svelte`
 	return 'Item_' + item.localId
 }
 
