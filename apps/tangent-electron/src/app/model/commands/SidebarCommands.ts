@@ -1,8 +1,10 @@
 import type { TreeNode } from 'common/trees'
-import { Workspace } from '..'
+import { Workspace, WorkspaceTreeNode } from '..'
 import type { CommandContext, CommandOptions } from './Command'
 import WorkspaceCommand from './WorkspaceCommand'
 import { segment } from 'common/paths'
+import scrollTo from 'app/utils/scrollto'
+import { getLeftSidebarElement } from 'app/utils/selection'
 
 export interface SidebarCommandContext extends CommandContext {
 	currentItem: TreeNode
@@ -61,17 +63,22 @@ export class DeleteSidebarItem extends SidebarCommand {
 	}
 }
 
-function findAnscestors(node: TreeNode, names: string[]) {
+function findHierarchi(node: TreeNode, names: string[]) {
   const path = []
 
   for (const name of names) {
-    node = node?.children?.find(c => c.name === name)
-    if (!node) return null // just a safe guard
+    node = node?.children?.find(c => (c.name + (c.fileType == 'folder' ? '' : c.fileType)) === name)
+    if (!node) break // just a safe guard
     path.push(node)
   }
   
   return path
 }
+
+function itemIdClass(item) {
+	return 'Item_' + item.localId
+}
+
 
 export class FocusSidebarItem extends WorkspaceCommand {
 	execute(): void {
@@ -83,15 +90,18 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		const relPath = this.workspace.directoryStore.pathToRelativePath(currentNode.path)
 		if (!relPath) return
 		const segments = segment(relPath)
-		const folders = findAnscestors(directoryView.root, segments.slice(0, -1))
-		if (!folders) return
-		for (const folder of folders) {
+		const items = findHierarchi(directoryView.root, segments)
+		if (!items) return
+		for (const folder of items.slice(0, -1)) {
 			if (!directoryView.isItemOpen(folder)){
 				directoryView.toggleOpen(folder)
 			}
 		}
 		
-		// XXX move scroll of sidebar to see the note item
+		const container =  getLeftSidebarElement().querySelector('.scroller') as HTMLElement
+		const targetClass = '.' + itemIdClass(items.at(-1))
+		const target = container.querySelector(targetClass) as HTMLElement
+		scrollTo({container, target, modeY: 'center'})
 	}
 
 	getLabel() {
