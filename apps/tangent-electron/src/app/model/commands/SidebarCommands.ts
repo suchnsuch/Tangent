@@ -77,8 +77,11 @@ function findHierarchy(node: TreeNode, names: string[]) {
 
 export class FocusSidebarItem extends WorkspaceCommand {
 	execute(): void {
-		// XXX what if the sidebar is in tag view instead of folder view?
-		
+		this.workspace.viewState.leftSidebar.currentTab.set('files')
+		setTimeout(() => this.focusToItem(), 100) // in case the sidebar was in `tag view` mode
+	}
+
+	focusToItem() {
 		const currentNode = this.workspace.viewState.tangent.currentNode.value
 		if (!currentNode) return
 		const directoryView = this.workspace.viewState.directoryView
