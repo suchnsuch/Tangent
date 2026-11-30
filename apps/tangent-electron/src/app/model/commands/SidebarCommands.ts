@@ -90,16 +90,16 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		const segments = segment(relPath)
 		const items = findHierarchy(directoryView.root, segments)
 		for (const folder of items.slice(0, -1)) { // only iterate on ancestors
-			if (!directoryView.isItemOpen(folder)){
+			if (!directoryView.isItemOpen(folder)) {
 				directoryView.toggleOpen(folder)
 			}
 		}
 
-		const itemIdClass = (item) => 'Item_' + item.localId // logic stolen from `FileTree.svelte`
+		const itemIdClass = item => 'Item_' + item.localId // logic stolen from `FileTree.svelte`
 		const container = getLeftSidebarElement().querySelector('.scroller') as HTMLElement
 		const targetClass = '.' + itemIdClass(items.at(-1))
 		const target = container.querySelector(targetClass) as HTMLElement
-		scrollTo({container, target, modeY: 'center'})
+		scrollTo({ container, target, modeY: 'center' })
 	}
 
 	getLabel() {
