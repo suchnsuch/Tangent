@@ -5,6 +5,7 @@ import WorkspaceCommand from './WorkspaceCommand'
 import { segment } from 'common/paths'
 import scrollTo from 'app/utils/scrollto'
 import { getLeftSidebarElement } from 'app/utils/selection'
+import { itemIdClass } from 'app/views/FileTree/FileTree'
 
 export interface SidebarCommandContext extends CommandContext {
 	currentItem: TreeNode
@@ -95,7 +96,6 @@ export class FocusSidebarItem extends WorkspaceCommand {
 			}
 		}
 
-		const itemIdClass = item => 'Item_' + item.localId // logic stolen from `FileTree.svelte`
 		const container = getLeftSidebarElement().querySelector('.scroller') as HTMLElement
 		const targetClass = '.' + itemIdClass(items.at(-1))
 		const target = container.querySelector(targetClass) as HTMLElement
@@ -103,6 +103,6 @@ export class FocusSidebarItem extends WorkspaceCommand {
 	}
 
 	getLabel() {
-		return 'Focus Sidebar Item'
+		return 'Reveal in Sidebar'
 	}
 }
