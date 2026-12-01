@@ -5,7 +5,7 @@ import WorkspaceCommand from './WorkspaceCommand'
 import { segment } from 'common/paths'
 import scrollTo from 'app/utils/scrollto'
 import { getLeftSidebarElement } from 'app/utils/selection'
-import { itemIdClass } from 'app/views/FileTree/FileTree'
+import { itemIdClass } from 'app/views/FileTree/fileTree'
 
 export interface SidebarCommandContext extends CommandContext {
 	currentItem: TreeNode
