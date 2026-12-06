@@ -4,10 +4,13 @@ import type { CommandContext, CommandOptions } from './Command'
 import WorkspaceCommand from './WorkspaceCommand'
 import { segment } from 'common/paths'
 import scrollTo from 'app/utils/scrollto'
-import { getLeftSidebarElement } from 'app/utils/selection'
+import { focusLeftSidebar, getLeftSidebarElement } from 'app/utils/selection'
 import { itemIdClass } from 'app/views/FileTree/fileTree'
 import type Tag from '../Tag'
 import type DirectoryView from '../directoryView'
+import ToggleSidebarCommand from './ToggleSidebar'
+import { SidebarMode } from 'common/SidebarState'
+import { wait } from '@such-n-such/core'
 
 export interface SidebarCommandContext extends CommandContext {
 	currentItem: TreeNode
@@ -74,7 +77,7 @@ function findHierarchy(node: TreeNode, names: string[]) {
 		if (!node) break // just a safe guard
 		path.push(node)
 	}
-	
+
 	return path
 }
 
@@ -87,6 +90,12 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		else if (currentTab == 'files') {
 			this.focusInFileTree()
 		}
+		else {
+			return
+		}
+
+		this.workspace.viewState.leftSidebar.mode.update(m => SidebarMode.pinned)
+		wait().then(focusLeftSidebar)
 	}
 
 	focusInTagTree() {
@@ -119,7 +128,7 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		}
 	}
 
-	scrollToItem(item: WorkspaceTreeNode){
+	scrollToItem(item: WorkspaceTreeNode) {
 		const container = getLeftSidebarElement().querySelector('.scroller') as HTMLElement
 		const targetClass = '.' + itemIdClass(item)
 		const target = container.querySelector(targetClass) as HTMLElement
