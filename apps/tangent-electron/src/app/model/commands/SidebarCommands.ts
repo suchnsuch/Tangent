@@ -7,6 +7,7 @@ import scrollTo from 'app/utils/scrollto'
 import { getLeftSidebarElement } from 'app/utils/selection'
 import { itemIdClass } from 'app/views/FileTree/fileTree'
 import type Tag from '../Tag'
+import type DirectoryView from '../directoryView'
 
 export interface SidebarCommandContext extends CommandContext {
 	currentItem: TreeNode
@@ -81,30 +82,24 @@ export class FocusSidebarItem extends WorkspaceCommand {
 	execute(): void {
 		const currentTab = this.workspace.viewState.leftSidebar.currentTab.value
 		if (currentTab == 'tags') {
-			this.focusTags()
+			this.focusInTagTree()
 		}
 		else if (currentTab == 'files') {
-			this.focusFiles()
+			this.focusInFileTree()
 		}
 	}
 
-	focusTags() {
+	focusInTagTree() {
 		const tagView = this.workspace.viewState.tagTreeView
 		const currentTag = this.workspace.viewState.tangent.currentNode.value as Tag
 		if (!currentTag) return
 		const segments = currentTag.names || [currentTag.name]
-
 		const items = findHierarchy(tagView.root, segments)
-		for (const item of items.slice(0, -1)) { // only iterate on ancestors
-			if (!tagView.isItemOpen(item)) {
-				tagView.toggleOpen(item)
-			}
-		}
-
+		this.openAncestors(tagView, items.slice(0, -1))
 		this.scrollToItem(items.at(-1))
 	}
 
-	focusFiles() {
+	focusInFileTree() {
 		const currentNode = this.workspace.viewState.tangent.currentNode.value
 		if (!currentNode) return
 		const directoryView = this.workspace.viewState.directoryView
@@ -112,13 +107,16 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		if (!relPath) return
 		const segments = segment(relPath)
 		const items = findHierarchy(directoryView.root, segments)
-		for (const folder of items.slice(0, -1)) { // only iterate on ancestors
-			if (!directoryView.isItemOpen(folder)) {
-				directoryView.toggleOpen(folder)
+		this.openAncestors(directoryView, items.slice(0, -1))
+		this.scrollToItem(items.at(-1))
+	}
+
+	openAncestors(view: DirectoryView, ancestors: WorkspaceTreeNode[]) {
+		for (const folder of ancestors) { // only iterate on ancestors
+			if (!view.isItemOpen(folder)) {
+				view.toggleOpen(folder)
 			}
 		}
-
-		this.scrollToItem(items.at(-1))
 	}
 
 	scrollToItem(item: WorkspaceTreeNode){
@@ -126,7 +124,6 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		const targetClass = '.' + itemIdClass(item)
 		const target = container.querySelector(targetClass) as HTMLElement
 		scrollTo({ container, target, modeY: 'center' })
-
 	}
 
 	getLabel() {
