@@ -8,7 +8,6 @@ import { focusLeftSidebar, getLeftSidebarElement } from 'app/utils/selection'
 import { itemIdClass } from 'app/views/FileTree/fileTree'
 import type Tag from '../Tag'
 import type DirectoryView from '../directoryView'
-import ToggleSidebarCommand from './ToggleSidebar'
 import { SidebarMode } from 'common/SidebarState'
 import { wait } from '@such-n-such/core'
 
