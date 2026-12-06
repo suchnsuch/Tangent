@@ -95,7 +95,7 @@ export class FocusSidebarItem extends WorkspaceCommand {
 		}
 
 		this.workspace.viewState.leftSidebar.mode.update(m => SidebarMode.pinned)
-		wait().then(focusLeftSidebar)
+		wait(150).then(focusLeftSidebar)
 	}
 
 	focusInTagTree() {
