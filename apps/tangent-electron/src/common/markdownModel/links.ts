@@ -9,9 +9,15 @@ import NoteParser from './NoteParser'
 import { ParsingContextType, type ParsingProgram } from './parsingContext'
 import { isExternalLink } from 'common/links'
 import { isImplicitExtension } from "common/fileExtensions"
+import { getInlineId, type HiddenGroup } from './inline'
+import { escapeRegExp } from "@such-n-such/core"
 
 interface ExtendedLinkInfo extends LinkInfo {
 	complete?: boolean
+}
+
+export type LinkAttribute = HrefFormedLink & {
+	block?: boolean
 }
 
 // A `[[` that is at the beginning of a string or has a non=`\` character in front
@@ -355,7 +361,7 @@ export function createContentIdMatcher(contentId: string): RegExp {
 	// Header matches
 	// We want "space-likes" to all be treated the same for cross-compatability & consistency
 	const segments = normalizedContentId.split(/[-_ ]+|%20/)
-	return new RegExp('^' + segments.join('([-_ ]|%20)+') + '$', 'i')
+	return new RegExp('^' + segments.map(escapeRegExp).join('([-_ ]|%20)+') + '$', 'i')
 }
 
 /** A workspace link is a simplified intermediate version of a link without a built-out href */
@@ -459,6 +465,10 @@ export function linkTextFromLink(link: HrefFormedLink): string {
 			href += '#' + link.content_id
 		}
 
+		if (href.includes(' ')) {
+			href = '<' + href + '>'
+		}
+
 		if (link.title) {
 			href += ' "' + link.title + '"'
 		}
@@ -495,7 +505,7 @@ export function getMediaCustomizationsFromText(text: string): MediaCustomization
 	let result: MediaCustomizations = {}
 
 	for (let part of text.split(/\s+/).map(p => p.trim())) {
-		const match = part.match(/((\d+)(x(\d+))?)|((left)|(right))/i)
+		const match = part.match(/^((\d+)(x(\d+))?)$|^((left)|(right))$/i)
 		if (match) {
 			if (match[2]) {
 				const width = parseInt(match[1])
@@ -552,7 +562,7 @@ export function parseRawLink(char: string, parser: NoteParser): boolean {
 		const isAtStartOfContent = getIsAtStartOfContent(builder.spans)
 
 		feed.consumeUntil(' ')
-		const t_link: HrefFormedLink & { block?: boolean } = {
+		const t_link: LinkAttribute = {
 			href: feed.substring(lastLetterIndex, feed.index),
 			form: 'raw'
 		}
@@ -563,8 +573,8 @@ export function parseRawLink(char: string, parser: NoteParser): boolean {
 			feed.next(-1)
 			lastChar = feed.peek(-1)
 		}
-
 		const nextSpan: AttributeMap = { t_link }
+		nextSpan.hiddenGroup = getInlineId(parser, firstChar, feed.index)
 
 		const restOfLine = feed.getLineText()
 
@@ -606,8 +616,14 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 		parser.commitSpan(null, isEmbed ? -1 : 0)
 
 		const isAtStartOfContent = getIsAtStartOfContent(builder.spans)
+		if (isEmbed) {
+			wikiLinkInfo.start-- // For the `!`
+			// Mutate the info into an embed
+			;(wikiLinkInfo as any).type = StructureType.Embed
+		}
+		const inlineId = getInlineId(parser, wikiLinkInfo.start, wikiLinkInfo.end)
 
-		const t_link: HrefFormedLink & { block?: boolean } = {
+		const t_link: LinkAttribute = {
 			href: wikiLinkInfo.href,
 			form: 'wiki',
 			text: wikiLinkInfo.text ?? null,
@@ -637,7 +653,7 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 			builder.addOpenFormat('wiki-link', {
 				t_embed: true,
 				t_link,
-				hiddenGroup: true,
+				hiddenGroup: inlineId,
 				hidden: true,
 				link_internal: true
 			})
@@ -645,16 +661,11 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 			parser.commitSpan({ start: true }, 0)
 		}
 		else {
-			builder.addOpenFormat('wiki-link', { t_link })
+			builder.addOpenFormat('wiki-link', { t_link, hiddenGroup: inlineId })
 		}
 
 		if (parser.detailedLinks) {
 			wikiLinkInfo.context = feed.getLineText(parser.lineStart)
-		}
-		if (isEmbed) {
-			wikiLinkInfo.start-- // For the `!`
-			// Mutate the info into an embed
-			;(wikiLinkInfo as any).type = StructureType.Embed
 		}
 		parser.pushStructure(wikiLinkInfo)
 
@@ -662,7 +673,7 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 		feed.next()
 		parser.commitSpan({
 			link_internal: true,
-			hiddenGroup: true,
+			hiddenGroup: inlineId,
 			// TODO: option to show/hide the open/close brackets for links
 			hidden: true,
 			start: true,
@@ -676,7 +687,7 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 		} : {
 			// No custom text. The link must stand alone.
 			link_internal: true,
-			hiddenGroup: true
+			hiddenGroup: inlineId
 		})
 
 		const endsWithSlash = wikiLinkInfo.href.at(-1) === '/'
@@ -740,7 +751,7 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 			})
 
 			builder.addOpenFormat('wiki-link-custom', {
-				hiddenGroup: true,
+				hiddenGroup: inlineId,
 				link_internal: true
 			})
 
@@ -748,14 +759,14 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 				type: ParsingContextType.Inline,
 				indent: parser.lineData.indent.indent,
 				programs: [
-					awaitWikiLinkAt(feed.index + wikiLinkInfo.text.length),
+					awaitWikiLinkAt(feed.index + wikiLinkInfo.text.length, inlineId),
 					...parser.defaultInlineFormattingPrograms
 				]
 			})
 		}
 		else {
 			// Finish the link now
-			finishWikiLink(parser)
+			finishWikiLink(parser, 0, inlineId)
 		}
 		return true
 	}
@@ -766,8 +777,14 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 		parser.commitSpan(null, isEmbed ? -1 : 0)
 
 		const isAtStartOfContent = getIsAtStartOfContent(builder.spans)
+		if (isEmbed) {
+			mdLinkInfo.start-- // For the `!`
+			// Mutate the info into an embed
+			;(mdLinkInfo as any).type = StructureType.Embed
+		}
+		const inlineId = getInlineId(parser, mdLinkInfo.start, mdLinkInfo.end)
 
-		const t_link: HrefFormedLink & { block?: boolean } = {
+		const t_link: LinkAttribute = {
 			href: mdLinkInfo.href,
 			form: 'md',
 			text: mdLinkInfo.text ?? null,
@@ -799,11 +816,6 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 			if (parser.detailedLinks) {
 				mdLinkInfo.context = feed.getLineText(parser.lineStart)
 			}
-			if (isEmbed) {
-				mdLinkInfo.start-- // For the `!`
-				// Mutate the info into an embed
-				;(mdLinkInfo as any).type = StructureType.Embed
-			}
 			parser.pushStructure(mdLinkInfo)
 		}
 
@@ -811,7 +823,7 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 			builder.addOpenFormat('md-link', {
 				t_embed: true,
 				t_link,
-				hiddenGroup: true,
+				hiddenGroup: inlineId,
 				hidden: true,
 				link_internal: true
 			})
@@ -821,7 +833,7 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 		else {
 			builder.addOpenFormat('md-link', {
 				t_link,
-				hiddenGroup: true
+				hiddenGroup: inlineId
 			})
 		}
 
@@ -857,7 +869,7 @@ export function parseLink(char: string, parser: NoteParser): boolean {
 	return false
 }
 
-function awaitWikiLinkAt(index: number): ParsingProgram {
+function awaitWikiLinkAt(index: number, hiddenGroup: HiddenGroup): ParsingProgram {
 	const next = index + 1
 	return (_, parser: NoteParser) => {
 		const feedIndex = parser.feed.index
@@ -865,7 +877,7 @@ function awaitWikiLinkAt(index: number): ParsingProgram {
 			parser.commitSpan(null)
 			parser.builder.dropOpenFormat('wiki-link-custom')
 
-			finishWikiLink(parser)
+			finishWikiLink(parser, 0, hiddenGroup)
 			parser.popContext()
 			return true
 		}
@@ -874,7 +886,7 @@ function awaitWikiLinkAt(index: number): ParsingProgram {
 			parser.commitSpan(null, 0)
 			parser.builder.dropOpenFormat('wiki-link-custom')
 
-			finishWikiLink(parser, -1)
+			finishWikiLink(parser, -1, hiddenGroup)
 			parser.popContext()
 			return true
 		}
@@ -882,14 +894,14 @@ function awaitWikiLinkAt(index: number): ParsingProgram {
 	}
 }
 
-function finishWikiLink(parser: NoteParser, offset=0) {
+function finishWikiLink(parser: NoteParser, offset=0, hiddenGroup: HiddenGroup = true) {
 	const { feed, builder } = parser
 
 	// Commit the `]]`
 	feed.next(2 + offset)
 	parser.commitSpan({
 		link_internal: true,
-		hiddenGroup: true,
+		hiddenGroup,
 		// TODO: option to show/hide the open/close brackets for links
 		hidden: true,
 		end: true,

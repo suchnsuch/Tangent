@@ -8,13 +8,7 @@ import { deepEqual } from 'fast-equals'
 import type { HandleResult } from 'app/model/NodeHandle'
 import { isExternalLink } from 'common/links'
 import { defineCustomElement } from 'app/utils/defineCustomElement'
-
-function createStyleElement(href: string) {
-	const style = document.createElement('link')
-	style.setAttribute('rel', 'stylesheet')
-	style.setAttribute('href', href)
-	return style
-}
+import { createStyleElement } from './utils'
 
 class TangentEmbed extends TangentLink {
 
@@ -149,9 +143,10 @@ class TangentEmbed extends TangentLink {
 		super.onClick(event)
 
 		if (!event.defaultPrevented) {
-			const href = this.getCleanedHref()
+			const hiddenGroup = this.closest('[data-hidden-group]')?.getAttribute('data-hidden-group')
+			if (!hiddenGroup) return
 			markAsSelectionRequest(event, { inline: attr => {
-				return attr?.t_link?.href === href
+				return attr?.hiddenGroup === hiddenGroup
 			}})
 		}
 	}

@@ -11,7 +11,7 @@ import { cachedScroll } from 'app/utils/scrollCaching'
 import type { ScrollToOptions } from 'app/utils/scrollto'
 
 import { ForwardingStore } from 'common/stores'
-import { areNodesOrReferencesEquivalent, getNode, type TreeNodeOrReference } from 'common/nodeReferences'
+import { areNodesOrReferencesEquivalent, getNode, getNodeOrReferenceId, type TreeNodeOrReference } from 'common/nodeReferences'
 
 import { getContext, onMount, tick } from 'svelte'
 import NodeViewSelector from './NodeViewSelector.svelte'
@@ -67,6 +67,20 @@ onMount(() => {
 })
 
 let waitingOn: TreeNodeOrReference | Set<TreeNodeOrReference>
+let waitingTimeout: any = null
+function waitOn(item: TreeNodeOrReference) {
+	if (waitingOn instanceof Set) {
+		waitingOn.add(item)
+	}
+	else {
+		waitingOn = item
+	}
+
+	if (waitingTimeout) clearTimeout(waitingTimeout)
+	waitingTimeout = setTimeout(() => {
+		console.warn('Waited 5 seconds for', item)
+	}, 5000);
+}
 function updateWaitingOn(item: TreeNodeOrReference) {
 	if (waitingOn instanceof Set) {
 		waitingOn.delete(item)
@@ -78,10 +92,12 @@ function updateWaitingOn(item: TreeNodeOrReference) {
 					state.focus(feedContainer)
 				}
 			})
+			if (waitingTimeout) clearTimeout(waitingTimeout)
 		}
 	}
 	else if (waitingOn === item) {
 		waitingOn = null
+		if (waitingTimeout) clearTimeout(waitingTimeout)
 	}
 }
 
@@ -270,7 +286,7 @@ function loadNextIfAppropriate() {
 			let [start, end] = feedRange
 			if (end < $items.length - 1) {
 				$lastItem = $items[end + 1]
-				waitingOn = $lastItem
+				waitOn($lastItem)
 			}
 		}
 	}
@@ -389,7 +405,7 @@ function extraBottomClick(event: MouseEvent) {
 	style:padding-top={`${extraTop}px`}
 	style:--fixedHeaderExtraTop={`${extraTop}px`}
 >
-	{#each feedNodes as item (item.path)}
+	{#each feedNodes as item (getNodeOrReferenceId(item))}
 		<!-- svelte-ignore a11y-click-events-have-key-events -->
 		<div class="note"
 			class:current={item === $currentItem} 

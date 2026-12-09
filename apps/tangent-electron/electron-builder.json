@@ -4,7 +4,7 @@
 	"copyright": "Copyright © 2022 Taylor Hadden",
 
 	"generateUpdatesFilesForAllChannels": true,
-	"electronVersion": "44.3.0",
+	"electronVersion": "45.0.0",
 
 	"files": [
 		"node_modules/**/*",
@@ -20,15 +20,12 @@
 
 	"mac": {
 		"category": "public.app-category.productivity",
-		"hardenedRuntime": true,
-		"entitlements": "build/entitlements.mac.plist",
-		"entitlementsInherit": "build/entitlements.mac.plist",
 		"target": {
 			"target": "default",
 			"arch": "universal"
 		},
 		"icon": "build/Icon.icon",
-		"notarize": false,
+		"notarize": true,
 		"extendInfo": {
 			"CFBundleDocumentTypes": [
 				{
@@ -142,7 +139,5 @@
 			"region": "us-east-2",
 			"path": "Tangent/Releases"
 		}
-	],
-
-	"afterSign": "build/notarize.js"
+	]
 }
