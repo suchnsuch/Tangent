@@ -18,6 +18,7 @@ import { queryFileType } from 'common/dataTypes/QueryInfo'
 import NodeIcon from '../smart-icons/NodeIcon.svelte'
 import NodeTooltip from '../node-views/NodeTooltip.svelte'
 import { EmbedFile } from 'app/model'
+import { itemIdClass } from './fileTree'
 import { releaseAutoFocusLock, takeAutoFocusLock } from 'app/utils/focus'
 
 let workspace = getContext('workspace') as Workspace
@@ -73,10 +74,6 @@ function itemClass(item: TreeNode) {
 	}
 
 	return result
-}
-
-function itemIdClass(item: WorkspaceTreeNode) {
-	return 'Item_' + item.localId
 }
 
 function itemChildrenClass(item: WorkspaceTreeNode) {
