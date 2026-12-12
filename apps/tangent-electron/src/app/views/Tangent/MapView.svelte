@@ -28,7 +28,7 @@ import { isMac } from 'common/platform'
 import { createCommandHandler } from 'app/model/commands/Command'
 import type { ConnectionInfo } from 'common/indexing/indexTypes'
 import { getLinkContexts } from 'common/indexing/structureUtils'
-import LinkInfoView from '../summaries/LinkInfoView.svelte';
+import LinkDetails from '../summaries/LinkDetails.svelte'
 
 const workspace = getContext('workspace') as Workspace
 
@@ -915,16 +915,12 @@ function cleanupConnectionHover() {
 		{/if}
 
 		{#if connectionDetails}
-			<div class="connectionDetails"
-				transition:fly={{ duration: 500 }}
-				style:transform={`translate(${connectionDetails.x}px, ${connectionDetails.y}px)`}
-				style:--backgroundColor="none"
-			>
-				{#each connectionDetails.links as link, index}
-					{#if index}<hr/>{/if}
-					<LinkInfoView {link} target="to" showHeader={false} className="connection" onSelect={() => {}} />
-				{/each}
-			</div>
+			<LinkDetails links={connectionDetails.links}
+				x={connectionDetails.x}
+				y={connectionDetails.y}
+				flyParams={{ duration: 500 }}
+				style="left: -100px; box-shadow: 0 0 20px rgba(0, 0, 0, .3)"
+			/>
 		{/if}
 	</div>
 </main>
@@ -1014,29 +1010,6 @@ svg {
 		word-wrap: none;
 		position: relative;
 		z-index: 1;
-	}
-}
-
-.connectionDetails {
-	position: absolute;
-	top: 0;
-	left: -100px;
-	z-index: 1000;
-
-	max-width: 24em;
-
-	border-radius: var(--borderRadius);
-	box-shadow: 0 0 20px rgba(0, 0, 0, .3);
-
-	background-color: var(--transparentBackgroundColor);
-	backdrop-filter: blur(20px);
-
-	hr {
-		margin: 0 .75em;
-		border: none;
-		height: 1px;
-		background-color: var(--deemphasizedTextColor);
-		opacity: .5;
 	}
 }
 </style>
