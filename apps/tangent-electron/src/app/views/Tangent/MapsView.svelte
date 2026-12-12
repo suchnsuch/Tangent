@@ -7,6 +7,7 @@ import MapView from './MapView.svelte'
 import { fillDateFormat, friendlyWeekDay } from 'common/dates'
 import command from 'app/model/commands/CommandAction'
 import classStore from 'app/utils/ClassStoreAction'
+import ZoomGesture from 'app/utils/ZoomGesture'
 import { fade } from 'svelte/transition'
 import { cubicInOut } from 'svelte/easing'
 import Session, { type UpdateThreadOptions } from 'common/dataTypes/Session'
@@ -44,9 +45,7 @@ $: view?.focus()
 type DragState = 'off' | 'panning'
 let dragState: DragState
 
-let scrollZoomState: 'ignore-until-reset' | 'zoom-only' | 'zoom-or-focus' = 'ignore-until-reset'
-let scrollZoomTimeout = null
-updateZoomTimeout()
+const zoomGesture = new ZoomGesture()
 
 onMount(() => {
 	if (view && $tangentInfo) {
@@ -161,49 +160,33 @@ function onWheel(event: WheelEvent) {
 		// and are trying to zoom in more.
 		// We also don't want to start zooming immediately when coming in from focus
 		// or changing focus when coming out of zooming.
-		if (scrollZoomState !== 'ignore-until-reset') {
-			const change = event.deltaY
-			if (zoomMode !== 'scroll-to-zoom' && scrollZoomState === 'zoom-or-focus' && change < 0 && $zoom === 1) {
-				scrollZoomState = 'ignore-until-reset'
-			}
-			else {
-				scrollZoomState = 'zoom-only'
+		const atLimit = event.deltaY < 0 && $zoom === 1
+		if (zoomGesture.next(atLimit && zoomMode !== 'scroll-to-zoom') === 'zoom') {
+			// Take into account where the mouse is when zooming so that we can
+			// scroll to/from the mouse position
+			const oldScale = zoom.value
+			const oldScrollTop = view.scrollTop
+			const scrollHeight = view.scrollHeight
+			const scrollWidth = view.scrollWidth
+			const oldScrollLeft = view.scrollLeft
 
-				// Take into account where the mouse is when zooming so that we can
-				// scroll to/from the mouse position
-				const oldScale = zoom.value
-				const oldScrollTop = view.scrollTop
-				const scrollHeight = view.scrollHeight
-				const scrollWidth = view.scrollWidth
-				const oldScrollLeft = view.scrollLeft
+			zoom.applyWheelEvent(event, $mapZoomSensitivity)
+			const newScale = zoom.value
 
-				zoom.applyWheelEvent(event, $mapZoomSensitivity)
-				const newScale = zoom.value
+			const mouseRelativeX = ((event.x + oldScrollLeft) - (scrollWidth * .5)) / scrollWidth
+			const mouseRelativeY = ((event.y + oldScrollTop) - (scrollHeight * .5)) / scrollHeight
 
-				const mouseRelativeX = ((event.x + oldScrollLeft) - (scrollWidth * .5)) / scrollWidth
-				const mouseRelativeY = ((event.y + oldScrollTop) - (scrollHeight * .5)) / scrollHeight
+			const scaleDelta = newScale - oldScale
 
-				const scaleDelta = newScale - oldScale
+			const shiftTop = scrollHeight * scaleDelta * mouseRelativeY / oldScale
+			const shiftLeft = scrollWidth * scaleDelta * mouseRelativeX / oldScale
 
-				const shiftTop = scrollHeight * scaleDelta * mouseRelativeY / oldScale
-				const shiftLeft = scrollWidth * scaleDelta * mouseRelativeX / oldScale
+			view.scrollTop = oldScrollTop + shiftTop
+			view.scrollLeft = oldScrollLeft + shiftLeft
 
-				view.scrollTop = oldScrollTop + shiftTop
-				view.scrollLeft = oldScrollLeft + shiftLeft
-
-				event.preventDefault()
-			}
+			event.preventDefault()
 		}
-
-		updateZoomTimeout()
 	}
-}
-
-function updateZoomTimeout() {
-	if (scrollZoomTimeout) clearTimeout(scrollZoomTimeout)
-	scrollZoomTimeout = setTimeout(() => {
-		scrollZoomState = 'zoom-or-focus'
-	}, 200)
 }
 
 function onFocus(event: FocusEvent) {
