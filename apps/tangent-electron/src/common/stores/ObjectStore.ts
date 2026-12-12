@@ -1,3 +1,4 @@
+import { deepEqual } from 'fast-equals'
 import { get } from 'svelte/store'
 import type { PatchObserver } from './Patchable'
 import type { Patchable } from './Patchable'
@@ -44,6 +45,18 @@ function isPatchCompatibleValue(value: any) {
 }
 
 /**
+ * Sets a store's value unless it already equals the new one. Arrays and objects are new each time
+ * they're loaded, and taking an equal one as a change would save the file again, which loads it
+ * again, and so on.
+ * @returns Whether the value changed
+ */
+function setIfChanged(store: any, value: any): boolean {
+	if (deepEqual(store.value, value)) return false
+	store.set(value)
+	return true
+}
+
+/**
  * Applies a patch to an object
  * @param target The object or ObjectStore to apply changes to
  * @param patch The patch object of values to apply
@@ -71,8 +84,7 @@ export function applyPatch(target: any, patch: any, options: ObjectStoreOptions)
 			changed = localValue.applyPatch(patchValue) || changed
 		}
 		else if (typeof localValue?.set === 'function') {
-			changed = changed || localValue.value !== patchValue
-			localValue.set(patchValue)
+			changed = setIfChanged(localValue, patchValue) || changed
 		}
 		else if (options.applyToRawValues) {
 			// Apply patch value directly to the object
