@@ -596,23 +596,19 @@ B. And this again`)
 	})
 
 	describe('enlist', () => {
-		const options = {
-			defaultListDelimiter: '*'
-		} as const
-
 		it('should remove checkboxes and changes the list indicator', async () => {
 			editor.doc = markdownToTextDocument(`
 - [x] 1
 - [] 2
 - [x] 3
 - [ ] 4`)
-			toggleList(editor, [1, 7 * 4], options)
+			toggleList(editor, [1, 7 * 4], {})
 			await wait(waitTime)
 			expect(editor.getText()).toEqual(`
-* 1
-* 2
-* 3
-* 4`)
+- 1
+- 2
+- 3
+- 4`)
 		})
 
 		it('should changes the list indicator', async () => {
@@ -621,13 +617,13 @@ B. And this again`)
 - 2
 - 3
 - 4`)
-			toggleList(editor, [1, 7 * 4], options)
+			toggleList(editor, [1, 7 * 4], {})
 			await wait(waitTime)
 			expect(editor.getText()).toEqual(`
-* 1
-* 2
-* 3
-* 4`)
+1
+2
+3
+4`)
 		})
 
 		it('should add list indicator', async () => {
@@ -636,13 +632,28 @@ B. And this again`)
 2
 3
 4`)
-			toggleList(editor, [1, 7 * 4], options)
+			toggleList(editor, [1, 7 * 4], {defaultListDelimiter: '*'})
 			await wait(waitTime)
 			expect(editor.getText()).toEqual(`
 * 1
 * 2
 * 3
 * 4`)
+		})
+
+	it('should fix missing list', async () => {
+			editor.doc = markdownToTextDocument(`
+- 1
+2
+3
+- 4`)
+			toggleList(editor, [1, 7 * 4], {defaultListDelimiter: '*'})
+			await wait(waitTime)
+			expect(editor.getText()).toEqual(`
+- 1
+- 2
+- 3
+- 4`)
 		})
 
 	})

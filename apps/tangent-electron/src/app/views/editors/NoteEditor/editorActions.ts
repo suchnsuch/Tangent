@@ -561,13 +561,6 @@ export function toggleLineComment(editor: MarkdownEditor, event?: ShortcutEvent)
 	change.apply()
 }
 
-
-type ToggleListTarget = 'apply'|'clear'|'unify'
-type ToggleListOptions = {
-	defaultListDelimiter?: string
-	target?: ToggleListTarget
-}
-
 type ToggleCheckboxTarget = 'create'|'apply'|'clear' | 'toggle'|'unify'
 type ToggleCheckboxOptions = {
 	targetMark?: string
@@ -685,12 +678,18 @@ export function toggleCheckbox(editor: Editor, selection: EditorRange, options?:
 	change.apply()
 }
 
+
+type ToggleListTarget = 'add'|'checkbox'|'change'|'clear'|'unify'
+type ToggleListOptions = {
+	defaultListDelimiter?: string
+	target?: ToggleListTarget
+}
+
 export function toggleList(editor: Editor, selection: EditorRange, options?: ToggleListOptions) {
 	let addedCharactersCountEachLine: number[] = []
 
 	const defaultListDelimiter = options?.defaultListDelimiter ?? '-'
-	const glyph = `${defaultListDelimiter} `
-
+	let curretListStr = defaultListDelimiter
 	let target = options?.target ?? 'unify'
 
 	const { doc, change } = editor
@@ -708,25 +707,22 @@ export function toggleList(editor: Editor, selection: EditorRange, options?: Tog
 			if (match) { // if the line was checkbox, toggle the state
 				const checkBoxStr = match[8]
 				const listStr = match[3]
+				curretListStr = listStr
 				if (checkBoxStr) {
-					target = 'apply'
-					break
-				}
-				else if (listStr){
-
-				}
-				else {
-					target = 'apply'
+					target = 'checkbox'
 					break
 				}
 			}
 			else {
-				target = 'apply'
+				target = 'add'
+				break
 			}
 		}
 
 		if (target === 'unify') target = 'clear' // All lines were checked, so we will uncheck them
 	}
+
+	const glyph = `${curretListStr} `
 
 	for (const lineRange of lineRanges) {
 		const [lineStart, lineEnd] = lineRange
@@ -751,7 +747,7 @@ export function toggleList(editor: Editor, selection: EditorRange, options?: Tog
 			const listTail = listHead + listIndicatorStr.length - 1 // end of list indicator
 			const checkBoxStr = match[8]
 			
-			if (checkBoxStr) { // if there was already a checkbox
+			if (checkBoxStr && (target == 'checkbox')) { // if there was already a checkbox
 				const checkboxStart = match.index + match[0].indexOf(checkBoxStr)
 				const checkboxHead = lineStart + checkboxStart + 1 // the index of [
 				const checkboxTail = checkboxHead + checkBoxStr.length - 1 // the index of ]
@@ -759,17 +755,16 @@ export function toggleList(editor: Editor, selection: EditorRange, options?: Tog
 				deleteRange(listHead-1, checkboxTail+1)
 			}
 			else {
-				if (listIndicatorStr != defaultListDelimiter && target == 'apply') {
+				if (target == 'change') {
 					insertGlyph(listTail, glyph)
 				}
-				
-				if (listIndicatorStr != defaultListDelimiter || target == 'clear') {
+				if (target == 'clear') {
 					deleteRange(listHead-1, listTail+1)
 				}
 			}
 		}
 		else { // normal line
-			if (target != 'clear'){
+			if (target == 'add'){
 				const firstNonSpaceIndex = line.length - line.trimStart().length
 				insertGlyph(lineStart + firstNonSpaceIndex, glyph)
 			}
