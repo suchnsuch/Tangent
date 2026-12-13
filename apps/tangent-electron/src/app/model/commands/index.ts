@@ -41,7 +41,8 @@ import { CopyFileToClipboardCommand, UpdateFileFromClipboardCommand } from './Co
 import { OpenDetailsCommand } from './DetailCommands'
 import { OpenPaneSettingsCommand } from './PaneSettingsCommands'
 import { CopyAbsolutePathCommand, CopyRelativePathCommand } from './CopyPath'
-import { ToggleCheckboxCommand, ToggleListCommand } from './ToggleCheckboxCommand.ts'
+import { ToggleCheckboxCommand } from './ToggleCheckboxCommand'
+import { ToggleListCommand } from './ToggleListCommand'
 import { toTitleCase } from 'common/stringUtils'
 import { highlightEmojiToClassDescriptor } from 'common/markdownModel/formatting'
 export { Command, CommandAction, type WorkspaceCommand, type CommandContext }
