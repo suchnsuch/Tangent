@@ -679,7 +679,7 @@ export function toggleCheckbox(editor: Editor, selection: EditorRange, options?:
 }
 
 
-type ToggleListTarget = 'add'|'checkbox'|'change'|'clear'|'unify'
+type ToggleListTarget = 'add'|'checkbox'|'clear'|'unify'
 type ToggleListOptions = {
 	defaultListDelimiter?: string
 	target?: ToggleListTarget
@@ -754,13 +754,8 @@ export function toggleList(editor: Editor, selection: EditorRange, options?: Tog
 				insertGlyph(listHead-1, glyph)
 				deleteRange(listHead-1, checkboxTail+1)
 			}
-			else {
-				if (target == 'change') {
-					insertGlyph(listTail, glyph)
-				}
-				if (target == 'clear') {
-					deleteRange(listHead-1, listTail+1)
-				}
+			else if (target == 'clear') {
+				deleteRange(listHead-1, listTail+1)
 			}
 		}
 		else { // normal line
