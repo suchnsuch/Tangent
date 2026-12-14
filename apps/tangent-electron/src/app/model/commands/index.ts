@@ -14,6 +14,7 @@ import MoveFileCommand from './MoveFileCommand'
 import DeleteNodeCommand from './DeleteNode'
 import SetFocusLevelCommand from './SetFocusLevel'
 import UpdateGraphCommand from './UpdateGraph'
+import FitGraphCommand from './FitGraph'
 import SearchGraphCommand from './SearchGraph'
 import ToggleFocusModeCommand from './ToggleFocusMode'
 import OpenPreferencesCommand from './OpenPreferences'
@@ -158,6 +159,7 @@ function createAllCommands(workspace: Workspace) {
 			shortcut: 'Mod+Shift+G'
 		}),
 		updateGraph: new UpdateGraphCommand(workspace, { shortcut: 'Mod+Shift+U' }),
+		fitGraph: new FitGraphCommand(workspace),
 		// Shares Mod+F with Search Note, which only runs in a note
 		searchGraph: new SearchGraphCommand(workspace, { shortcut: 'Mod+F' }),
 		setThreadFocusLevel: new SetFocusLevelCommand(workspace, {

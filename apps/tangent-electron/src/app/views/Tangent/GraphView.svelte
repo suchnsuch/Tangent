@@ -63,6 +63,7 @@ const arrowId = $props.id()
 // The graph's own commands only get their shortcuts here, as the workspace handles ungrouped ones
 const commandHandler = createCommandHandler([
 	workspace.commands.updateGraph,
+	workspace.commands.fitGraph,
 	workspace.commands.searchGraph
 ], {
 	buildContext: (context: GraphCommandContext) => { context.graph = graphState }
@@ -252,7 +253,7 @@ $effect(() => {
 	searchPosition.set({ index: searchMatches.indexOf($selectedId), count: searchMatches.length })
 })
 
-// Fit the graph to the view whenever there's no pan, as on first use
+// Fit the graph to the view whenever there's no pan: on first use, and after Fit Graph to Window
 $effect(() => {
 	if ($pan === null && filtered && $layout?.size && view) fitToView()
 })
@@ -435,6 +436,17 @@ function onViewClick(event: MouseEvent) {
 	keyboard.unpin()
 }
 
+function onViewContextMenu(event: MouseEvent) {
+	// Nodes add their own items first, as their right-clicks reach the view too
+	appendContextTemplate(event, [
+		{ command: workspace.commands.fitGraph, commandContext: { graph: graphState } },
+		{
+			label: 'Open Graph View Documentation',
+			click: () => workspace.api.documentation.open('Graph View')
+		}
+	], 'bottom')
+}
+
 function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	const target = layoutState.getTreeNode(id)
 	if (target) open(target, event)
@@ -505,6 +517,7 @@ function keepNodeInView(id: string) {
 	onwheel={onWheel}
 	onpointerdown={onPointerDown}
 	onclick={onViewClick}
+	oncontextmenu={onViewContextMenu}
 	onpointermove={onPointerMove}
 	onkeydown={onKeydown}
 	onkeyup={e => keyboard.keyup(e.key)}

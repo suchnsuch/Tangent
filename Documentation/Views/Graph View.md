@@ -25,9 +25,11 @@ Renaming or moving a note keeps its place in the graph.
 The layout is saved in your workspace's `.tangent` folder. If it is ever lost, Tangent lays the graph out afresh and lets you know that notes may be in new positions.
 
 # Moving Around
-You can pan the graph by scrolling or by dragging its background, and zoom by pinching or holding `Cmd/Ctrl` while scrolling. Note names appear once you zoom in far enough; you can change how far with **Label Zoom** in the [[Graph|Graph settings]].
+You can pan the graph by scrolling or by dragging its background, and zoom by pinching or holding `Cmd/Ctrl` while scrolling. Note names appear once you zoom in far enough; you can change how far with **Label Zoom** in the [[Graph|Graph settings]]. The **Fit Graph to Window** command brings every note the graph shows back into view, leaving out notes hidden by the filters.
 
 Hover over a note to highlight it and the notes it connects to; everything else fades back. Keep the mouse on it for a moment to see a preview of the note; you can change how long, or turn this off, in the [[Graph|Graph settings]]. Hover over a link, away from the notes it connects, and the pointer turns into a question mark; keep it there for a moment to see the line of text the link comes from. When two notes link to each other, the line shown comes from one of them.
+
+Right-click anywhere in the graph for a menu with **Fit Graph to Window** and **Open Graph View Documentation**. Right-clicking a note adds **Pin Highlight**.
 
 To keep a note's connections highlighted while you look around them, right-click the note and choose **Pin Highlight**; a ring marks the pinned note. You can then hover over the notes around it without losing the highlight, and the arrow keys only move between them. Hovering over any other note highlights its connections as well, so you can see how it relates to the pinned one. To unpin it, choose **Unpin Highlight** from the note's menu, click the background, or press `Escape`.
 

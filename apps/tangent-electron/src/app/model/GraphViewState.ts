@@ -92,6 +92,11 @@ export default class GraphViewState {
 		this.unsubscribes.forEach(unsubscribe => unsubscribe())
 	}
 
+	/** Zooms and pans so that everything shown is in view, now or once the graph is next shown */
+	fit() {
+		this.options.pan.set(null)
+	}
+
 	/**
 	 * Resolves the scope and group queries into `scopeIds`, `groups` and their errors, and keeps them
 	 * resolved as the graph changes, until `stopQueries()`. Changes wait for typing to pause, but the
