@@ -1,6 +1,6 @@
 import type { GraphEdge, GraphNode } from 'common/graph/graphTypes'
 import type { GraphLayout } from 'common/graph/layoutGraph'
-import { arrowDirections, neighborInDirection } from 'common/graph/navigateGraph'
+import { arrowDirections, neighborInDirection, neighborsOf } from 'common/graph/navigateGraph'
 import { WritableStore } from 'common/stores'
 
 /** What keyboard navigation reads from the graph view, and asks of it */
@@ -30,6 +30,8 @@ export default class GraphKeyboard {
 	 * so nodes sliding under a still pointer while the view pans don't steal it
 	 */
 	readonly keyboardActive = new WritableStore(false)
+	/** A pinned node keeps it and its neighbors highlighted while you explore them */
+	readonly pinnedId = new WritableStore<string>(null)
 
 	constructor(context: GraphKeyboardContext) {
 		this.context = context
@@ -42,6 +44,36 @@ export default class GraphKeyboard {
 			: this.context.hoveredId ?? this.selectedId.value
 	}
 
+	/** The pinned node, while it's shown: a pin only lasts that long */
+	get shownPinId() {
+		const id = this.pinnedId.value
+		return id != null && this.context.shown?.nodes.some(n => n.id === id) ? id : null
+	}
+
+	/** The pinned node and its neighbors: while it's pinned, the arrow keys stay within them */
+	private get pinnedNodes() {
+		const pin = this.shownPinId
+		return pin ? new Set([pin, ...neighborsOf(this.context.shown.edges, pin)]) : null
+	}
+
+	/** Pins a node, or unpins it when it's pinned already */
+	togglePin(id: string) {
+		if (this.shownPinId === id) {
+			this.unpin()
+			return
+		}
+		this.pinnedId.set(id)
+		// The arrow keys start from the pinned node
+		this.selectedId.set(id)
+	}
+
+	unpin() {
+		this.pinnedId.set(null)
+		// The selection was made by pinning or while exploring the pinned node's neighbors, so it goes
+		// too; otherwise the highlight would fall back to it whenever nothing is hovered
+		this.clearSelection()
+	}
+
 	/**
 	 * Handles a key press
 	 * @returns Whether the key was used, so the view prevents its default
@@ -52,15 +84,9 @@ export default class GraphKeyboard {
 
 		if (key === 'Escape') return this.escape()
 
-		// Start from whatever is highlighted: the hovered node, unless the keyboard is already in charge
-		const start = this.isNavigable(this.focusId) ? this.focusId : null
-
-		const direction = arrowDirections[key]
-		if (direction) {
-			this.keyboardActive.set(true)
-			this.selectNode(start
-				? neighborInDirection(shown.edges, layout, start, direction) ?? start
-				: this.context.nodeNearestCenter())
+		const start = this.startingNode()
+		if (arrowDirections[key]) {
+			this.move(start, key)
 			return true
 		}
 		if (key === 'Enter' && start) {
@@ -71,9 +97,38 @@ export default class GraphKeyboard {
 	}
 
 	/**
+	 * The node a key press starts from: whatever is highlighted, i.e. the hovered node unless the
+	 * keyboard is already in charge. While a node is pinned, it's that node or one of its neighbors.
+	 */
+	private startingNode() {
+		const start = this.isNavigable(this.focusId) ? this.focusId : null
+		const pinned = this.pinnedNodes
+		return pinned && !pinned.has(start) ? this.shownPinId : start
+	}
+
+	/** The edges the arrows follow: while a node is pinned, they stay within it and its neighbors */
+	private get navigableEdges() {
+		const { edges } = this.context.shown
+		const pinned = this.pinnedNodes
+		return pinned ? edges.filter(e => pinned.has(e.from) && pinned.has(e.to)) : edges
+	}
+
+	/** Moves the selection with an arrow key */
+	private move(start: string, key: string) {
+		this.keyboardActive.set(true)
+		this.selectNode(start
+			? neighborInDirection(this.navigableEdges, this.context.layout, start, arrowDirections[key]) ?? start
+			: this.context.nodeNearestCenter())
+	}
+
+	/**
 	 * Undoes one thing per press. Once nothing is left the key isn't used, so the graph is left.
 	 */
 	escape(): boolean {
+		if (this.shownPinId) {
+			this.unpin()
+			return true
+		}
 		// A selection that isn't drawn is skipped, so every press does something you can see
 		if (this.isSelectionDrawn()) {
 			this.clearSelection()

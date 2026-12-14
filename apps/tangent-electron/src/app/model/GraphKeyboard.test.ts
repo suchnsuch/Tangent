@@ -21,19 +21,22 @@ interface FakeView extends GraphKeyboardContext {
 }
 
 /**
- * Hub.md with Right.md to its right and Down.md below it, and Lonely.md without links far off.
- * Hidden.md has a place in the layout but isn't shown.
+ * Hub.md with Right.md to its right and Down.md below it, Far.md further right linked to Right.md,
+ * and Lonely.md without links far off. Hidden.md has a place in the layout but isn't shown.
  */
 function makeView(): FakeView {
 	const layout: GraphLayout = new Map([
 		['Hub.md', { x: 0, y: 0 }],
 		['Right.md', { x: 10, y: 0 }],
 		['Down.md', { x: 0, y: 10 }],
+		['Far.md', { x: 20, y: 0 }],
 		['Lonely.md', { x: 50, y: 50 }],
 		['Hidden.md', { x: -10, y: 0 }]
 	])
 	const view: FakeView = {
-		shown: makeGraph(['Hub.md', 'Right.md', 'Down.md', 'Lonely.md'], [['Hub.md', 'Right.md'], ['Down.md', 'Hub.md']]),
+		shown: makeGraph(
+			['Hub.md', 'Right.md', 'Down.md', 'Far.md', 'Lonely.md'],
+			[['Hub.md', 'Right.md'], ['Down.md', 'Hub.md'], ['Right.md', 'Far.md']]),
 		layout,
 		hoveredId: null,
 		nearest: 'Hub.md',
@@ -134,7 +137,53 @@ describe('GraphKeyboard', () => {
 		})
 	})
 
+	describe('Pinning', () => {
+		it('Should pin a node and select it, so the arrows start there', () => {
+			keyboard.togglePin('Hub.md')
+			expect(keyboard.shownPinId).toBe('Hub.md')
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.selectedId.value).toBe('Right.md')
+		})
+
+		it('Should unpin a pinned node and clear the selection', () => {
+			keyboard.togglePin('Hub.md')
+			keyboard.togglePin('Hub.md')
+			expect(keyboard.pinnedId.value).toBe(null)
+			expect(keyboard.selectedId.value).toBe(null)
+		})
+
+		it('Should keep the arrows within the pinned node and its neighbors', () => {
+			keyboard.togglePin('Hub.md')
+			keyboard.keydown('ArrowRight')
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.selectedId.value).toBe('Right.md')
+		})
+
+		it('Should start from the pinned node when the highlight is outside its neighbors', () => {
+			keyboard.togglePin('Hub.md')
+			keyboard.pointerMoved()
+			view.hoveredId = 'Far.md'
+			keyboard.keydown('ArrowDown')
+			expect(keyboard.selectedId.value).toBe('Down.md')
+		})
+
+		it('Should let go of a pin while its node is hidden', () => {
+			keyboard.togglePin('Hub.md')
+			view.shown = makeGraph(['Right.md'], [])
+			expect(keyboard.shownPinId).toBe(null)
+		})
+	})
+
 	describe('Escape', () => {
+		it('Should unpin first, which clears the selection with it', () => {
+			keyboard.togglePin('Hub.md')
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.keydown('Escape')).toBe(true)
+			expect(keyboard.pinnedId.value).toBe(null)
+			expect(keyboard.selectedId.value).toBe(null)
+			expect(keyboard.keydown('Escape')).toBe(false)
+		})
+
 		it('Should clear the selection, then be left for leaving the graph', () => {
 			keyboard.keydown('ArrowRight')
 			expect(keyboard.keydown('Escape')).toBe(true)

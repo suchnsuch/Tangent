@@ -11,10 +11,12 @@ let {
 	selected = false,
 	emphasized = false,
 	labeled = false,
+	pinned = null,
 	dimmed = false,
 	added = false,
 	removed = false,
 	onclick = null,
+	oncontextmenu = null,
 	onpointerenter = null,
 	onpointerleave = null,
 } : {
@@ -30,11 +32,17 @@ let {
 	emphasized?: boolean
 	/** Shows the label at the current zoom, even when not emphasized */
 	labeled?: boolean
+	/**
+	 * Pinned from the context menu, keeping it and its neighbors highlighted. 'here' while nothing else is
+	 * hovered or selected, 'away' once another node is.
+	 */
+	pinned?: 'here' | 'away'
 	dimmed?: boolean
 	added?: boolean
 	/** A ghost of a node removed by the last update, which fades out */
 	removed?: boolean
 	onclick?: (event: MouseEvent) => void
+	oncontextmenu?: (event: MouseEvent) => void
 	onpointerenter?: (event: PointerEvent) => void
 	onpointerleave?: (event: PointerEvent) => void
 } = $props()
@@ -48,18 +56,21 @@ let {
 	class:hovered
 	class:selected
 	class:emphasized
+	class:pinned={pinned != null}
+	class:pinnedHere={pinned === 'here'}
 	class:dimmed
 	class:added
 	class:removed
 	style:transform={`translate(${position.x}px, ${position.y}px)`}
 	style:--radius={radius + 'px'}
 	{onclick}
+	{oncontextmenu}
 	{onpointerenter}
 	{onpointerleave}
 >
 	<span class="dot"></span>
 	<!-- Labels that can't show aren't rendered at all, as hundreds of hidden ones slow down zooming -->
-	{#if name && (labeled || hovered || selected || emphasized || added)}
+	{#if name && (labeled || hovered || selected || emphasized || pinned || added)}
 		<span class="label">{name}</span>
 	{/if}
 </div>
@@ -94,8 +105,12 @@ let {
 		border: 1px solid color-mix(in srgb, var(--deemphasizedTextColor) var(--strength), transparent);
 	}
 
-	&.hovered .dot, &.selected .dot {
+	&.hovered .dot, &.selected .dot, &.pinnedHere .dot {
 		background: var(--accentActiveBackgroundColor);
+	}
+
+	&.pinned .dot {
+		box-shadow: 0 0 0 2px var(--noteBackgroundColor), 0 0 0 4px var(--accentBackgroundColor);
 	}
 
 	// Labels let the pointer through, so a label never covers another node

@@ -6,6 +6,7 @@ import { CommandAction as command } from 'app/model/commands'
 import { createCommandHandler } from 'app/model/commands/Command'
 import GraphKeyboard from 'app/model/GraphKeyboard'
 import type GraphViewState from 'app/model/GraphViewState'
+import { appendContextTemplate } from 'app/model/menus'
 import { startDrag } from 'app/utils/dragging'
 import ZoomGesture from 'app/utils/ZoomGesture'
 import type { Point } from 'common/geometry'
@@ -97,8 +98,8 @@ const keyboard = new GraphKeyboard({
 	keepInView: keepNodeInView,
 	open: id => openNode(id, keyEvent)
 })
-const { selectedId, keyboardActive } = keyboard
-// As `keyboard.focusId`, read through the stores so the view follows it
+const { selectedId, keyboardActive, pinnedId } = keyboard
+// As `keyboard.focusId` and `keyboard.shownPinId`, read through the stores so the view follows them
 let focusId = $derived($keyboardActive ? $selectedId : hoveredId ?? $selectedId)
 let linkDetails: Point & { links: ConnectionInfo[] } = $state(null)
 let linkDetailsTimeout: ReturnType<typeof setTimeout> = null
@@ -114,12 +115,17 @@ let filtered = $derived($graph ? filterGraph($graph, filter) : null)
 let addedNodes = $derived(new Set([...$recentChange?.diff.addedNodes.map(n => n.id) ?? [], ...$recentChange?.placedAgain ?? []]))
 let addedEdges = $derived(new Set($recentChange?.diff.addedEdges.map(edgeKey)))
 
-// The highlighted node's edges, and the nodes that stay emphasized while everything else dims
-let highlightEdges = $derived(focusId && filtered
-	? filtered.edges.filter(e => e.from === focusId || e.to === focusId)
+let shownPinId = $derived($pinnedId && filtered?.nodes.some(n => n.id === $pinnedId) ? $pinnedId : null)
+// The pinned node and the focused one are both highlighted, so hovering another node while one is
+// pinned shows how the two connect
+let highlightIds = $derived([...new Set([shownPinId, focusId].filter(id => id))])
+
+// The highlighted nodes' edges, and the nodes that stay emphasized while everything else dims
+let highlightEdges = $derived(highlightIds.length && filtered
+	? filtered.edges.filter(e => highlightIds.includes(e.from) || highlightIds.includes(e.to))
 	: [])
-let highlightNodes = $derived(focusId
-	? new Set([focusId, ...highlightEdges.map(e => e.from), ...highlightEdges.map(e => e.to)])
+let highlightNodes = $derived(highlightIds.length
+	? new Set([...highlightIds, ...highlightEdges.map(e => e.from), ...highlightEdges.map(e => e.to)])
 	: null)
 // Past the label zoom every node shows its name; before it, only highlighted ones do
 let showLabels = $derived($zoom >= $graphLabelZoom)
@@ -179,6 +185,12 @@ function fitView(points: Point[]) {
 /** Whether a node fades back: while something is highlighted, all the rest do */
 function isDimmed(id: string) {
 	return highlightNodes != null && !highlightNodes.has(id)
+}
+
+/** Whether a node is pinned, and whether it's where you are or you've moved on to another node */
+function pinStateOf(id: string) {
+	if (shownPinId !== id) return null
+	return !focusId || focusId === id ? 'here' : 'away'
 }
 
 function radiusOf(id: string) {
@@ -290,6 +302,21 @@ function onNodeClick(event: MouseEvent, node: GraphNode) {
 	event.preventDefault()
 }
 
+function onNodeContextMenu(event: MouseEvent, node: GraphNode) {
+	appendContextTemplate(event, [
+		{
+			label: shownPinId === node.id ? 'Unpin Highlight' : 'Pin Highlight',
+			click: () => keyboard.togglePin(node.id)
+		}
+	])
+}
+
+function onViewClick(event: MouseEvent) {
+	// A click on the background, not a node or the end of a drag, clears the pin
+	if (event.defaultPrevented || dragDistance > dragThreshold || !shownPinId) return
+	keyboard.unpin()
+}
+
 function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	const target = layoutState.getTreeNode(id)
 	if (target) open(target, event)
@@ -344,6 +371,7 @@ function keepNodeInView(id: string) {
 	tabindex="0"
 	onwheel={onWheel}
 	onpointerdown={onPointerDown}
+	onclick={onViewClick}
 	onpointermove={onPointerMove}
 	onkeydown={onKeydown}
 >
@@ -396,8 +424,10 @@ function keepNodeInView(id: string) {
 						emphasized={highlightNodes?.has(node.id)}
 						labeled={showLabels}
 						dimmed={isDimmed(node.id)}
+						pinned={pinStateOf(node.id)}
 						added={addedNodes.has(node.id)}
 						onclick={e => onNodeClick(e, node)}
+						oncontextmenu={e => onNodeContextMenu(e, node)}
 						onpointerenter={() => onNodePointerEnter(node.id)}
 						onpointerleave={() => { if (hoveredId === node.id) hoveredId = null }}
 					/>
