@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { centerPoints, fitPoints, keepInView, nearestNode, zoomAround } from './viewport'
+import { besideNode, centerPoints, fitPoints, keepInView, nearestNode, zoomAround } from './viewport'
 
 describe('fitPoints', () => {
 	it('Should fit the points inside the margin, centered', () => {
@@ -69,5 +69,21 @@ describe('nearestNode', () => {
 
 	it('Should give nothing without nodes', () => {
 		expect(nearestNode({ x: 0, y: 0 }, [], viewport)).toBe(null)
+	})
+})
+
+describe('besideNode', () => {
+	const box = { width: 100, gap: 10, lift: 40 }
+
+	it('Should go to the right of the node', () => {
+		expect(besideNode({ x: 50, y: 200, r: 5 }, box, 500)).toEqual({ x: 65, y: 160 })
+	})
+
+	it('Should go to the left when there is no room to the right', () => {
+		expect(besideNode({ x: 450, y: 200, r: 5 }, box, 500)).toEqual({ x: 335, y: 160 })
+	})
+
+	it('Should stay below the top of the view', () => {
+		expect(besideNode({ x: 50, y: 20, r: 5 }, box, 500).y).toBe(10)
 	})
 })

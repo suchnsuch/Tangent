@@ -1,4 +1,5 @@
 import type { Point } from 'common/geometry'
+import type { Circle } from './islandOutline'
 
 /** How the graph is shown: layout positions are scaled by `zoom`, then moved by `pan` */
 export interface GraphViewport {
@@ -88,4 +89,23 @@ export function nearestNode(point: Point, nodes: Iterable<[string, Point]>, { zo
 		}
 	}
 	return nearest
+}
+
+/** A box shown beside a node */
+export interface NodeBox {
+	width: number
+	/** The space between the box and the node, and above the box at the top of the view */
+	gap: number
+	/** How far above the node's center the box starts */
+	lift: number
+}
+
+/** Where a box goes beside a node in the view: to its right, or to its left when it doesn't fit there */
+export function besideNode(node: Circle, { width, gap, lift }: NodeBox, viewWidth: number): Point {
+	const offset = node.r + gap
+	const fitsRight = node.x + offset + width <= viewWidth
+	return {
+		x: fitsRight ? node.x + offset : node.x - offset - width,
+		y: Math.max(gap, node.y - lift)
+	}
 }

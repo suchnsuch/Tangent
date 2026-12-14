@@ -296,16 +296,51 @@ describe('GraphKeyboard', () => {
 		})
 	})
 
+	describe('Preview', () => {
+		it('Should open a preview of the highlighted node with Space, and close it again', () => {
+			view.hoveredId = 'Down.md'
+			expect(keyboard.keydown(' ')).toBe(true)
+			expect(keyboard.previewOpen.value).toBe(true)
+			expect(keyboard.selectedId.value).toBe('Down.md')
+			expect(keyboard.keyboardActive.value).toBe(true)
+
+			expect(keyboard.keydown(' ')).toBe(true)
+			expect(keyboard.previewOpen.value).toBe(false)
+		})
+
+		it('Should keep the preview open while moving', () => {
+			view.hoveredId = 'Hub.md'
+			keyboard.keydown(' ')
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.previewOpen.value).toBe(true)
+			expect(keyboard.focusId).toBe('Right.md')
+		})
+
+		it('Should leave Space with a modifier alone', () => {
+			view.hoveredId = 'Hub.md'
+			keyboard.keydown(' ', { mod: true })
+			expect(keyboard.previewOpen.value).toBe(false)
+		})
+	})
+
 	describe('Escape', () => {
-		it('Should undo one thing per press: the aim, the pin, then leave', () => {
+		it('Should undo one thing per press: the aim, the preview, the pin, the selection, then leave', () => {
 			keyboard.togglePin('Hub.md')
+			keyboard.keydown(' ')
 			keyboard.keydown('Shift', { shift: true })
 			keyboard.keydown('ArrowDown', { shift: true })
+			keyboard.keyup('Shift')
+			// Selecting Down.md, a neighbor of the pin, keeps the pin; now aim again from there
+			keyboard.keydown('Shift', { shift: true })
+			keyboard.keydown('ArrowUp', { shift: true })
+
 			expect(keyboard.keydown('Escape')).toBe(true)
 			expect(keyboard.aim.value).toBe(null)
-			expect(keyboard.shownPinId).toBe('Hub.md')
+			expect(keyboard.keydown('Escape')).toBe(true)
+			expect(keyboard.previewOpen.value).toBe(false)
 			expect(keyboard.keydown('Escape')).toBe(true)
 			expect(keyboard.shownPinId).toBe(null)
+			// Unpinning clears the selection too, so nothing is left
 			expect(keyboard.keydown('Escape')).toBe(false)
 		})
 

@@ -335,6 +335,23 @@ export default class Settings extends ObjectStore {
 		defaultValue: true
 	})
 
+	previewGraphNodesOnHover = new Setting<boolean>({
+		name: 'Preview on Hover',
+		description: 'When active, resting the pointer on a note in the graph shows a preview of it.',
+		defaultValue: true
+	})
+
+	graphPreviewDelay = new Setting<number>({
+		name: 'Preview Delay',
+		description: 'How many seconds the pointer rests on a note in the graph before its preview shows.',
+		defaultValue: 1.2,
+		range: {
+			min: .2,
+			max: 5,
+			step: .1
+		}
+	})
+
 	graphLinkThickness = new Setting<number>({
 		name: 'Link Thickness',
 		description: 'How thick links are drawn in the graph, in pixels.',

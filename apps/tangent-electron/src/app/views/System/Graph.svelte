@@ -23,4 +23,10 @@ const settings = workspace.settings
 	<div class="settingsGroup">
 		<SettingView setting={settings.updateGraphAutomatically} />
 	</div>
+
+	<h2>Previews</h2>
+	<div class="settingsGroup">
+		<SettingView setting={settings.previewGraphNodesOnHover} />
+		<SettingView setting={settings.graphPreviewDelay} />
+	</div>
 </main>

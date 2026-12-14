@@ -10,4 +10,6 @@ The **Label Zoom** setting defines how far you need to zoom into the Graph View 
 
 When **Update Graph Automatically** is enabled, which it is by default, notes you add or remove appear in the Graph View without you choosing **Update**. New notes are placed near the notes they link to, and no note that is already in the graph moves. When disabled, the Graph View shows a notice listing what changed and waits for you to choose **Update**.
 
+When **Preview on Hover** is enabled, which it is by default, resting the mouse on a note shows a preview of it. **Preview Delay** sets how many seconds that takes. Pressing `Space` previews the selected note either way.
+
 The filters and groups of the Graph View are not part of these settings. They are found in the Graph Filters, next to the search button, while the Graph View is open.

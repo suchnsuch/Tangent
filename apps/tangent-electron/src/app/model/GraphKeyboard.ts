@@ -57,6 +57,8 @@ export default class GraphKeyboard {
 	/** A pinned node keeps it and its neighbors highlighted while you explore them */
 	readonly pinnedId = new WritableStore<string>(null)
 	readonly aim = new WritableStore<GraphAim>(null)
+	/** A preview opened with Space, which follows the highlight as you move */
+	readonly previewOpen = new WritableStore(false)
 
 	constructor(context: GraphKeyboardContext, modKeyName = isMac ? 'Meta' : 'Control') {
 		this.context = context
@@ -127,17 +129,26 @@ export default class GraphKeyboard {
 			this.cancelAim()
 			return false
 		}
-		if (key === 'Enter' && start) {
-			this.context.open(start)
-			return true
-		}
-		return false
+		return this.act(key, start)
 	}
 
 	/** Which way of aiming a modifier key starts, or null for any other key */
 	private aimModeFor(key: string): GraphAim['mode'] {
 		if (key === 'Shift') return 'neighbor'
 		return key === this.modKeyName ? 'island' : null
+	}
+
+	/** Previews or opens the node you're at, returning whether the key does either */
+	private act(key: string, start: string) {
+		if (key === ' ') {
+			this.togglePreview(start)
+			return true
+		}
+		if (key === 'Enter' && start) {
+			this.context.open(start)
+			return true
+		}
+		return false
 	}
 
 	/**
@@ -155,6 +166,18 @@ export default class GraphKeyboard {
 		const { edges } = this.context.shown
 		const pinned = this.pinnedNodes
 		return pinned ? edges.filter(e => pinned.has(e.from) && pinned.has(e.to)) : edges
+	}
+
+	/** Opens a preview of the node you're at, or closes the open one */
+	private togglePreview(start: string) {
+		if (this.previewOpen.value) {
+			this.previewOpen.set(false)
+		}
+		else if (start) {
+			this.keyboardActive.set(true)
+			this.selectNode(start)
+			this.previewOpen.set(true)
+		}
 	}
 
 	/** Starts aiming from the node you're at, or at islands from the one you're in */
@@ -211,12 +234,16 @@ export default class GraphKeyboard {
 	}
 
 	/**
-	 * Undoes one thing per press, in this order: an aim, the pin, the selection. Once nothing is
-	 * left the key isn't used, so the graph is left.
+	 * Undoes one thing per press, in this order: an aim, the preview, the pin, the selection. Once
+	 * nothing is left the key isn't used, so the graph is left.
 	 */
 	escape(): boolean {
 		if (this.aim.value) {
 			this.cancelAim()
+			return true
+		}
+		if (this.previewOpen.value) {
+			this.previewOpen.set(false)
 			return true
 		}
 		if (this.shownPinId) {

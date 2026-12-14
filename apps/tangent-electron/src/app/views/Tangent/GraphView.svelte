@@ -25,6 +25,7 @@ import LinkDetails from 'app/views/summaries/LinkDetails.svelte'
 import GraphEdgeView from './GraphEdgeView.svelte'
 import GraphLassos from './GraphLassos.svelte'
 import GraphNodeView from './GraphNodeView.svelte'
+import GraphPreview from './GraphPreview.svelte'
 
 const workspace = getContext('workspace') as Workspace
 
@@ -32,7 +33,9 @@ const {
 	showGraphArrows,
 	sizeGraphNodesByLinks,
 	graphLabelZoom,
-	graphLinkThickness
+	graphLinkThickness,
+	previewGraphNodesOnHover,
+	graphPreviewDelay
 } = workspace.settings
 
 let {
@@ -117,10 +120,13 @@ const keyboard = new GraphKeyboard({
 	keepInView: keepNodeInView,
 	open: id => openNode(id, keyEvent)
 })
-const { selectedId, keyboardActive, pinnedId, aim } = keyboard
+const { selectedId, keyboardActive, pinnedId, aim, previewOpen } = keyboard
 // As `keyboard.focusId` and `keyboard.shownPinId`, read through the stores so the view follows them
 let focusId = $derived($keyboardActive ? $selectedId : hoveredId ?? $selectedId)
 let linkDetails: Point & { links: ConnectionInfo[] } = $state(null)
+// Resting the pointer on a node previews it; Space opens a preview that follows wherever you are
+let hoverPreviewId: string = $state(null)
+let viewWidth = $state(0)
 let linkDetailsTimeout: ReturnType<typeof setTimeout> = null
 
 let filter: GraphFilter = $derived({
@@ -218,6 +224,24 @@ $effect(() => {
 		if (searchMatches.length && !searchMatchSet.has($selectedId)) goToMatch(1)
 	}), searchDelay)
 	return () => clearTimeout(timeout)
+})
+
+// A node's preview shows once the pointer has rested on it for a moment, unless turned off
+$effect(() => {
+	const id = hoveredId
+	hoverPreviewId = null
+	if (!id || !$previewGraphNodesOnHover) return
+	const timeout = setTimeout(() => hoverPreviewId = id, $graphPreviewDelay * 1000)
+	return () => clearTimeout(timeout)
+})
+
+// The preview shown, if any, and where its node is in the view
+let preview = $derived.by(() => {
+	const id = $previewOpen ? focusId : hoverPreviewId
+	const node = id && layoutState.getTreeNode(id)
+	const circle = id && circleOf(id)
+	if (!node || !circle || !$pan) return null
+	return { id, node, circle: { ...circle, x: circle.x + $pan.x, y: circle.y + $pan.y } }
 })
 
 // Enter and Shift+Enter in the search field step through the matches
@@ -473,6 +497,7 @@ function keepNodeInView(id: string) {
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main
 	bind:this={view}
+	bind:clientWidth={viewWidth}
 	class="GraphView"
 	class:showLabels
 	style:--linkThickness={$graphLinkThickness + 'px'}
@@ -564,6 +589,10 @@ function keepNodeInView(id: string) {
 				{/if}
 			{/each}
 		</div>
+	{/if}
+
+	{#if preview}
+		<GraphPreview id={preview.id} item={preview.node} circle={preview.circle} {viewWidth} />
 	{/if}
 
 	{#if linkDetails}
