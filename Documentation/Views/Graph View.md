@@ -31,4 +31,6 @@ Hover over a note to highlight it and the notes it connects to; everything else 
 
 Click a note to open it in the [[Thread View]]. Clicking a hollow circle opens that note as a virtual note, just like following a link to a note that doesn't exist yet: the note is only created once you type in it.
 
+You can also use the keyboard. The arrow keys select a note and move between connected notes, starting from the note under your mouse or, if there is none, the note closest to the middle of the view. Press `Enter` to open the selected note. Press `Escape` to let go of the selected note, and once nothing is selected, `Escape` takes you back to the [[Map View]].
+
 Your zoom and position are not saved: after a restart, the Graph View opens with all of its notes in view.

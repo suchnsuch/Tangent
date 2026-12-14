@@ -8,6 +8,7 @@ let {
 	position,
 	radius,
 	hovered = false,
+	selected = false,
 	emphasized = false,
 	labeled = false,
 	dimmed = false,
@@ -23,6 +24,8 @@ let {
 	position: Point
 	radius: number
 	hovered?: boolean
+	/** Selected with the keyboard */
+	selected?: boolean
 	/** Shows the label, e.g. for neighbors of the hovered node */
 	emphasized?: boolean
 	/** Shows the label at the current zoom, even when not emphasized */
@@ -43,6 +46,7 @@ let {
 <div
 	class={'GraphNodeView ' + kind}
 	class:hovered
+	class:selected
 	class:emphasized
 	class:dimmed
 	class:added
@@ -55,7 +59,7 @@ let {
 >
 	<span class="dot"></span>
 	<!-- Labels that can't show aren't rendered at all, as hundreds of hidden ones slow down zooming -->
-	{#if name && (labeled || hovered || emphasized || added)}
+	{#if name && (labeled || hovered || selected || emphasized || added)}
 		<span class="label">{name}</span>
 	{/if}
 </div>
@@ -90,7 +94,7 @@ let {
 		border: 1px solid color-mix(in srgb, var(--deemphasizedTextColor) var(--strength), transparent);
 	}
 
-	&.hovered .dot {
+	&.hovered .dot, &.selected .dot {
 		background: var(--accentActiveBackgroundColor);
 	}
 
@@ -107,7 +111,7 @@ let {
 		pointer-events: none;
 	}
 
-	&.hovered, &.emphasized, &.added {
+	&.hovered, &.selected, &.emphasized, &.added {
 		.label {
 			opacity: 1;
 		}
@@ -115,7 +119,7 @@ let {
 
 	// While its node is highlighted, the label is part of the node for the pointer: hovering or
 	// clicking it counts as the node, and links passing under it don't show their context
-	&.hovered, &.emphasized {
+	&.hovered, &.selected, &.emphasized {
 		.label {
 			pointer-events: auto;
 		}

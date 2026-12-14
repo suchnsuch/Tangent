@@ -4,6 +4,7 @@ import { getContext, onMount } from 'svelte'
 import type { Workspace } from 'app/model'
 import { CommandAction as command } from 'app/model/commands'
 import { createCommandHandler } from 'app/model/commands/Command'
+import GraphKeyboard from 'app/model/GraphKeyboard'
 import type GraphViewState from 'app/model/GraphViewState'
 import { startDrag } from 'app/utils/dragging'
 import ZoomGesture from 'app/utils/ZoomGesture'
@@ -11,7 +12,7 @@ import type { Point } from 'common/geometry'
 import { GraphDiff } from 'common/graph/diffGraph'
 import { filterGraph, type GraphFilter } from 'common/graph/filterGraph'
 import { edgeKey, type GraphEdge, type GraphNode } from 'common/graph/graphTypes'
-import { centerPoints, fitPoints, zoomAround } from 'common/graph/viewport'
+import { centerPoints, fitPoints, keepInView, nearestNode, zoomAround } from 'common/graph/viewport'
 import type { ConnectionInfo } from 'common/indexing/indexTypes'
 import { getLinkContexts } from 'common/indexing/structureUtils'
 import type { TreeNode } from 'common/trees'
@@ -81,8 +82,24 @@ const linkDetailsDelay = 500
 // How far below the pointer a link's context is shown
 const linkDetailsOffset = 20
 
+// How close to the edge of the view a keyboard selection may get before the view pans to it
+const selectionMargin = 80
+
 let view: HTMLElement = null
 let hoveredId: string = $state(null)
+// The key press being handled
+let keyEvent: KeyboardEvent = null
+const keyboard = new GraphKeyboard({
+	get shown() { return filtered },
+	get layout() { return $layout },
+	get hoveredId() { return hoveredId },
+	nodeNearestCenter,
+	keepInView: keepNodeInView,
+	open: id => openNode(id, keyEvent)
+})
+const { selectedId, keyboardActive } = keyboard
+// As `keyboard.focusId`, read through the stores so the view follows it
+let focusId = $derived($keyboardActive ? $selectedId : hoveredId ?? $selectedId)
 let linkDetails: Point & { links: ConnectionInfo[] } = $state(null)
 let linkDetailsTimeout: ReturnType<typeof setTimeout> = null
 
@@ -97,12 +114,12 @@ let filtered = $derived($graph ? filterGraph($graph, filter) : null)
 let addedNodes = $derived(new Set([...$recentChange?.diff.addedNodes.map(n => n.id) ?? [], ...$recentChange?.placedAgain ?? []]))
 let addedEdges = $derived(new Set($recentChange?.diff.addedEdges.map(edgeKey)))
 
-// The hovered node's edges, and the nodes that stay emphasized while everything else dims
-let highlightEdges = $derived(hoveredId && filtered
-	? filtered.edges.filter(e => e.from === hoveredId || e.to === hoveredId)
+// The highlighted node's edges, and the nodes that stay emphasized while everything else dims
+let highlightEdges = $derived(focusId && filtered
+	? filtered.edges.filter(e => e.from === focusId || e.to === focusId)
 	: [])
-let highlightNodes = $derived(hoveredId
-	? new Set([hoveredId, ...highlightEdges.map(e => e.from), ...highlightEdges.map(e => e.to)])
+let highlightNodes = $derived(focusId
+	? new Set([focusId, ...highlightEdges.map(e => e.from), ...highlightEdges.map(e => e.to)])
 	: null)
 // Past the label zoom every node shows its name; before it, only highlighted ones do
 let showLabels = $derived($zoom >= $graphLabelZoom)
@@ -278,6 +295,43 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	if (target) open(target, event)
 }
 
+function onKeydown(event: KeyboardEvent) {
+	if (event.defaultPrevented || commandHandler(event)) return
+	if (pane && openWithModifiers(event)) return
+	if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+	keyEvent = event
+	if (keyboard.keydown(event.key)) event.preventDefault()
+}
+
+/** Enter with Shift or Alt opens a note like a click with the same key held */
+function openWithModifiers(event: KeyboardEvent) {
+	const held = event.shiftKey || event.altKey
+	if (event.key !== 'Enter' || !held) return false
+
+	if (focusId) openNode(focusId, event)
+	event.preventDefault()
+	return true
+}
+
+function onPointerMove(event: PointerEvent) {
+	// Only real mouse movement hands the highlight back to hovering
+	if (event.movementX || event.movementY) keyboard.pointerMoved()
+}
+
+/** The shown node nearest the center of the view */
+function nodeNearestCenter(): string {
+	const shown = new Set(filtered.nodes.map(n => n.id))
+	return nearestNode(viewCenter(), [...$layout].filter(([id]) => shown.has(id)), { zoom: $zoom, pan: $pan })
+}
+
+/** Pans just enough to keep a node on screen */
+function keepNodeInView(id: string) {
+	const p = screenPosition(id)
+	if (!p) return
+	const rect = view.getBoundingClientRect()
+	pan.set(keepInView(p, $pan, rect, selectionMargin))
+}
+
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -290,7 +344,8 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	tabindex="0"
 	onwheel={onWheel}
 	onpointerdown={onPointerDown}
-	onkeydown={commandHandler}
+	onpointermove={onPointerMove}
+	onkeydown={onKeydown}
 >
 	{#if filtered && $pan}
 		<div class="container" style:transform={`translate(${$pan.x}px, ${$pan.y}px)`}>
@@ -336,7 +391,8 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 						name={node.name}
 						{position}
 						radius={radiusOf(node.id)}
-						hovered={hoveredId === node.id}
+						hovered={!$keyboardActive && hoveredId === node.id}
+						selected={$selectedId === node.id && focusId === node.id}
 						emphasized={highlightNodes?.has(node.id)}
 						labeled={showLabels}
 						dimmed={isDimmed(node.id)}

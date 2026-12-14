@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import type { Graph } from 'common/graph/graphTypes'
+import type { GraphLayout } from 'common/graph/layoutGraph'
+import GraphKeyboard, { type GraphKeyboardContext } from './GraphKeyboard'
+
+function makeGraph(ids: string[], links: [string, string][]): Graph {
+	return {
+		nodes: ids.map(id => ({ id, kind: 'note', name: id })),
+		edges: links.map(([from, to]) => ({ from, to, kind: 'link' }))
+	}
+}
+
+interface FakeView extends GraphKeyboardContext {
+	shown: Graph
+	layout: GraphLayout
+	hoveredId: string
+	nearest: string
+	keptInView: string[]
+	opened: string[]
+}
+
+/**
+ * Hub.md with Right.md to its right and Down.md below it, and Lonely.md without links far off.
+ * Hidden.md has a place in the layout but isn't shown.
+ */
+function makeView(): FakeView {
+	const layout: GraphLayout = new Map([
+		['Hub.md', { x: 0, y: 0 }],
+		['Right.md', { x: 10, y: 0 }],
+		['Down.md', { x: 0, y: 10 }],
+		['Lonely.md', { x: 50, y: 50 }],
+		['Hidden.md', { x: -10, y: 0 }]
+	])
+	const view: FakeView = {
+		shown: makeGraph(['Hub.md', 'Right.md', 'Down.md', 'Lonely.md'], [['Hub.md', 'Right.md'], ['Down.md', 'Hub.md']]),
+		layout,
+		hoveredId: null,
+		nearest: 'Hub.md',
+		keptInView: [],
+		opened: [],
+		nodeNearestCenter: () => view.nearest,
+		keepInView: id => view.keptInView.push(id),
+		open: id => view.opened.push(id)
+	}
+	return view
+}
+
+describe('GraphKeyboard', () => {
+	let view: FakeView
+	let keyboard: GraphKeyboard
+
+	beforeEach(() => {
+		view = makeView()
+		keyboard = new GraphKeyboard(view)
+	})
+
+	describe('Arrow keys', () => {
+		it('Should select the node nearest the center first', () => {
+			expect(keyboard.keydown('ArrowRight')).toBe(true)
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+			expect(keyboard.keyboardActive.value).toBe(true)
+		})
+
+		it('Should move to the linked node in the arrow\'s direction, and keep it in view', () => {
+			keyboard.keydown('ArrowRight')
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.selectedId.value).toBe('Right.md')
+			expect(view.keptInView).toEqual(['Hub.md', 'Right.md'])
+		})
+
+		it('Should stay put when no linked node lies that way', () => {
+			keyboard.keydown('ArrowRight')
+			keyboard.keydown('ArrowUp')
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+
+		it('Should start from the hovered node', () => {
+			view.hoveredId = 'Down.md'
+			keyboard.keydown('ArrowUp')
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+
+		it('Should start again from the center when the selection is hidden by a filter', () => {
+			view.nearest = 'Lonely.md'
+			keyboard.selectedId.set('Hub.md')
+			keyboard.keyboardActive.set(true)
+			view.shown = makeGraph(['Right.md', 'Down.md', 'Lonely.md'], [])
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.selectedId.value).toBe('Lonely.md')
+		})
+
+		it('Should not start from a node that has a place in the layout but isn\'t shown', () => {
+			// As a removed note does until the graph is updated
+			view.hoveredId = 'Hidden.md'
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+
+		it('Should do nothing before the graph is shown', () => {
+			view.shown = null
+			expect(keyboard.keydown('ArrowRight')).toBe(false)
+			expect(keyboard.selectedId.value).toBe(null)
+		})
+	})
+
+	describe('Enter', () => {
+		it('Should open the highlighted node', () => {
+			view.hoveredId = 'Down.md'
+			expect(keyboard.keydown('Enter')).toBe(true)
+			expect(view.opened).toEqual(['Down.md'])
+		})
+
+		it('Should do nothing without a highlighted node', () => {
+			expect(keyboard.keydown('Enter')).toBe(false)
+			expect(view.opened).toEqual([])
+		})
+	})
+
+	describe('Hovering', () => {
+		it('Should keep the highlight on the selection until the pointer moves', () => {
+			keyboard.keydown('ArrowRight')
+			view.hoveredId = 'Down.md'
+			expect(keyboard.focusId).toBe('Hub.md')
+
+			keyboard.pointerMoved()
+			expect(keyboard.focusId).toBe('Down.md')
+		})
+
+		it('Should highlight the selection again once nothing is hovered', () => {
+			keyboard.keydown('ArrowRight')
+			keyboard.pointerMoved()
+			expect(keyboard.focusId).toBe('Hub.md')
+		})
+	})
+
+	describe('Escape', () => {
+		it('Should clear the selection, then be left for leaving the graph', () => {
+			keyboard.keydown('ArrowRight')
+			expect(keyboard.keydown('Escape')).toBe(true)
+			expect(keyboard.selectedId.value).toBe(null)
+			expect(keyboard.keyboardActive.value).toBe(false)
+			expect(keyboard.keydown('Escape')).toBe(false)
+		})
+
+		it('Should skip a selection that isn\'t drawn while another node is hovered', () => {
+			keyboard.keydown('ArrowRight')
+			keyboard.pointerMoved()
+			view.hoveredId = 'Down.md'
+			expect(keyboard.keydown('Escape')).toBe(false)
+		})
+
+		it('Should skip a selection hidden by a filter', () => {
+			keyboard.keydown('ArrowRight')
+			view.shown = makeGraph(['Right.md'], [])
+			expect(keyboard.keydown('Escape')).toBe(false)
+		})
+	})
+})

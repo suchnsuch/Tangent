@@ -49,6 +49,22 @@ export function centerPoints(points: Point[], { width, height }: ViewSize, zoom:
 	}
 }
 
+/**
+ * The pan that brings a point, in layout units scaled by the zoom, at least `margin` inside a view
+ * of the given size, moving as little as possible; `pan` itself when it already is
+ */
+export function keepInView(point: Point, pan: Point, { width, height }: ViewSize, margin: number): Point {
+	const x = point.x + pan.x
+	const y = point.y + pan.y
+	let dx = 0
+	let dy = 0
+	if (x < margin) dx = margin - x
+	else if (x > width - margin) dx = width - margin - x
+	if (y < margin) dy = margin - y
+	else if (y > height - margin) dy = height - margin - y
+	return dx || dy ? { x: pan.x + dx, y: pan.y + dy } : pan
+}
+
 /** The pan that keeps the view point `anchor` over the same spot of the graph when zooming from `fromZoom` to `toZoom` */
 export function zoomAround(pan: Point, anchor: Point, fromZoom: number, toZoom: number): Point {
 	const ratio = toZoom / fromZoom
@@ -56,4 +72,20 @@ export function zoomAround(pan: Point, anchor: Point, fromZoom: number, toZoom: 
 		x: anchor.x - (anchor.x - pan.x) * ratio,
 		y: anchor.y - (anchor.y - pan.y) * ratio
 	}
+}
+
+/** The id of the node shown nearest to a point in the view, or null without nodes */
+export function nearestNode(point: Point, nodes: Iterable<[string, Point]>, { zoom, pan }: GraphViewport): string {
+	let nearest: string = null
+	let nearestDistance = Infinity
+	for (const [id, p] of nodes) {
+		const dx = p.x * zoom + pan.x - point.x
+		const dy = p.y * zoom + pan.y - point.y
+		const distance = dx * dx + dy * dy
+		if (distance < nearestDistance) {
+			nearest = id
+			nearestDistance = distance
+		}
+	}
+	return nearest
 }

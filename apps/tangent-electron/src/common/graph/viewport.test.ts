@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { centerPoints, fitPoints, zoomAround } from './viewport'
+import { centerPoints, fitPoints, keepInView, nearestNode, zoomAround } from './viewport'
 
 describe('fitPoints', () => {
 	it('Should fit the points inside the margin, centered', () => {
@@ -31,6 +31,19 @@ describe('centerPoints', () => {
 	})
 })
 
+describe('keepInView', () => {
+	const pan = { x: 0, y: 0 }
+
+	it('Should leave the pan alone when the point is well inside', () => {
+		expect(keepInView({ x: 50, y: 50 }, pan, { width: 100, height: 100 }, 10)).toBe(pan)
+	})
+
+	it('Should pan just far enough to bring the point inside the margin', () => {
+		expect(keepInView({ x: 5, y: 95 }, pan, { width: 100, height: 100 }, 10)).toEqual({ x: 5, y: -5 })
+		expect(keepInView({ x: 120, y: 50 }, { x: -10, y: 0 }, { width: 100, height: 100 }, 10)).toEqual({ x: -30, y: 0 })
+	})
+})
+
 describe('zoomAround', () => {
 	it('Should keep the graph under the anchor in place', () => {
 		const pan = { x: 30, y: -20 }
@@ -41,5 +54,20 @@ describe('zoomAround', () => {
 		const after = { x: (anchor.x - next.x) / 5, y: (anchor.y - next.y) / 5 }
 		expect(after.x).toBeCloseTo(before.x)
 		expect(after.y).toBeCloseTo(before.y)
+	})
+})
+
+describe('nearestNode', () => {
+	const viewport = { zoom: 2, pan: { x: 100, y: 0 } }
+
+	it('Should compare the nodes where they are shown', () => {
+		// Shown at (100, 0) and (140, 0)
+		const nodes: [string, { x: number, y: number }][] = [['A.md', { x: 0, y: 0 }], ['B.md', { x: 20, y: 0 }]]
+		expect(nearestNode({ x: 115, y: 0 }, nodes, viewport)).toBe('A.md')
+		expect(nearestNode({ x: 125, y: 0 }, nodes, viewport)).toBe('B.md')
+	})
+
+	it('Should give nothing without nodes', () => {
+		expect(nearestNode({ x: 0, y: 0 }, [], viewport)).toBe(null)
 	})
 })
