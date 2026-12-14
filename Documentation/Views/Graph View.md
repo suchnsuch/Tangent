@@ -27,7 +27,7 @@ The layout is saved in your workspace's `.tangent` folder. If it is ever lost, T
 # Moving Around
 You can pan the graph by scrolling or by dragging its background, and zoom by pinching or holding `Cmd/Ctrl` while scrolling. Note names appear once you zoom in far enough; you can change how far with **Label Zoom** in the [[Graph|Graph settings]].
 
-Hover over a note to see its name.
+Hover over a note to highlight it and the notes it connects to; everything else fades back. Hover over a link, away from the notes it connects, and the pointer turns into a question mark; keep it there for a moment to see the line of text the link comes from. When two notes link to each other, the line shown comes from one of them.
 
 Click a note to open it in the [[Thread View]]. Clicking a hollow circle opens that note as a virtual note, just like following a link to a note that doesn't exist yet: the note is only created once you type in it.
 

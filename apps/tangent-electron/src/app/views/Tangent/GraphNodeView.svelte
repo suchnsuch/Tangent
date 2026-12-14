@@ -8,7 +8,9 @@ let {
 	position,
 	radius,
 	hovered = false,
+	emphasized = false,
 	labeled = false,
+	dimmed = false,
 	added = false,
 	removed = false,
 	onclick = null,
@@ -21,8 +23,11 @@ let {
 	position: Point
 	radius: number
 	hovered?: boolean
-	/** Shows the label at the current zoom, even when not hovered */
+	/** Shows the label, e.g. for neighbors of the hovered node */
+	emphasized?: boolean
+	/** Shows the label at the current zoom, even when not emphasized */
 	labeled?: boolean
+	dimmed?: boolean
 	added?: boolean
 	/** A ghost of a node removed by the last update, which fades out */
 	removed?: boolean
@@ -38,6 +43,8 @@ let {
 <div
 	class={'GraphNodeView ' + kind}
 	class:hovered
+	class:emphasized
+	class:dimmed
 	class:added
 	class:removed
 	style:transform={`translate(${position.x}px, ${position.y}px)`}
@@ -48,7 +55,7 @@ let {
 >
 	<span class="dot"></span>
 	<!-- Labels that can't show aren't rendered at all, as hundreds of hidden ones slow down zooming -->
-	{#if name && (labeled || hovered || added)}
+	{#if name && (labeled || hovered || emphasized || added)}
 		<span class="label">{name}</span>
 	{/if}
 </div>
@@ -59,6 +66,9 @@ let {
 	top: 0;
 	left: 0;
 	cursor: pointer;
+	// How strongly the node is drawn. Dimming fades its colors rather than setting its opacity:
+	// hundreds of nodes each with their own opacity made zooming slow while they were dimmed.
+	--strength: 100%;
 
 	.dot {
 		position: absolute;
@@ -68,38 +78,52 @@ let {
 		height: calc(var(--radius) * 2);
 		border-radius: 50%;
 		box-sizing: border-box;
-		background: var(--deemphasizedTextColor);
+		background: color-mix(in srgb, var(--deemphasizedTextColor) var(--strength), transparent);
 	}
 
 	&.tag .dot {
-		background: var(--accentDeemphasizedBackgroundColor);
+		background: color-mix(in srgb, var(--accentDeemphasizedBackgroundColor) var(--strength), transparent);
 	}
 
 	&.unresolved .dot {
 		background: none;
-		border: 1px solid var(--deemphasizedTextColor);
+		border: 1px solid color-mix(in srgb, var(--deemphasizedTextColor) var(--strength), transparent);
 	}
 
 	&.hovered .dot {
 		background: var(--accentActiveBackgroundColor);
 	}
 
+	// Labels let the pointer through, so a label never covers another node
 	.label {
 		position: absolute;
 		top: calc(var(--radius) + 2px);
 		transform: translateX(-50%);
 		white-space: nowrap;
 		font-size: 12px;
-		color: var(--textColor);
-		pointer-events: none;
+		color: color-mix(in srgb, var(--textColor) var(--strength), transparent);
 		opacity: var(--labelOpacity, 0);
 		transition: opacity .2s;
+		pointer-events: none;
 	}
 
-	&.hovered, &.added {
+	&.hovered, &.emphasized, &.added {
 		.label {
 			opacity: 1;
 		}
+	}
+
+	// While its node is highlighted, the label is part of the node for the pointer: hovering or
+	// clicking it counts as the node, and links passing under it don't show their context
+	&.hovered, &.emphasized {
+		.label {
+			pointer-events: auto;
+		}
+	}
+
+	// Dims without a fade: fading hundreds of nodes at once made them vanish for a moment
+	&.dimmed {
+		--strength: 25%;
 	}
 
 	&.added .dot {

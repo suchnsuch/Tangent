@@ -10,9 +10,12 @@ import ZoomGesture from 'app/utils/ZoomGesture'
 import type { Point } from 'common/geometry'
 import { GraphDiff } from 'common/graph/diffGraph'
 import { filterGraph, type GraphFilter } from 'common/graph/filterGraph'
-import { edgeKey, type GraphNode } from 'common/graph/graphTypes'
+import { edgeKey, type GraphEdge, type GraphNode } from 'common/graph/graphTypes'
 import { centerPoints, fitPoints, zoomAround } from 'common/graph/viewport'
+import type { ConnectionInfo } from 'common/indexing/indexTypes'
+import { getLinkContexts } from 'common/indexing/structureUtils'
 import type { TreeNode } from 'common/trees'
+import LinkDetails from 'app/views/summaries/LinkDetails.svelte'
 import GraphEdgeView from './GraphEdgeView.svelte'
 import GraphNodeView from './GraphNodeView.svelte'
 
@@ -73,9 +76,15 @@ const fitMargin = 60
 
 // How far the pointer may move, in pixels, before a press on a node pans instead of opening it
 const dragThreshold = 4
+// How long the pointer rests on a link before its context is shown
+const linkDetailsDelay = 500
+// How far below the pointer a link's context is shown
+const linkDetailsOffset = 20
 
 let view: HTMLElement = null
 let hoveredId: string = $state(null)
+let linkDetails: Point & { links: ConnectionInfo[] } = $state(null)
+let linkDetailsTimeout: ReturnType<typeof setTimeout> = null
 
 let filter: GraphFilter = $derived({
 	showTags: true,
@@ -88,7 +97,14 @@ let filtered = $derived($graph ? filterGraph($graph, filter) : null)
 let addedNodes = $derived(new Set([...$recentChange?.diff.addedNodes.map(n => n.id) ?? [], ...$recentChange?.placedAgain ?? []]))
 let addedEdges = $derived(new Set($recentChange?.diff.addedEdges.map(edgeKey)))
 
-// Past the label zoom every node shows its name; before it, only the hovered one does
+// The hovered node's edges, and the nodes that stay emphasized while everything else dims
+let highlightEdges = $derived(hoveredId && filtered
+	? filtered.edges.filter(e => e.from === hoveredId || e.to === hoveredId)
+	: [])
+let highlightNodes = $derived(hoveredId
+	? new Set([hoveredId, ...highlightEdges.map(e => e.from), ...highlightEdges.map(e => e.to)])
+	: null)
+// Past the label zoom every node shows its name; before it, only highlighted ones do
 let showLabels = $derived($zoom >= $graphLabelZoom)
 let nodeScale = $derived(Math.min(maxNodeScale, Math.max(minNodeScale, Math.sqrt($zoom))))
 
@@ -106,6 +122,7 @@ onMount(() => {
 	const stopShowing = layoutState.show()
 	return () => {
 		stopShowing()
+		clearLinkDetails()
 	}
 })
 
@@ -140,6 +157,11 @@ function fitView(points: Point[]) {
 	// The zoom setting keeps to its range, so center at the zoom it took
 	appliedZoom = zoom.value
 	pan.set(centerPoints(points, rect, appliedZoom))
+}
+
+/** Whether a node fades back: while something is highlighted, all the rest do */
+function isDimmed(id: string) {
+	return highlightNodes != null && !highlightNodes.has(id)
 }
 
 function radiusOf(id: string) {
@@ -220,6 +242,30 @@ function onPointerDown(event: PointerEvent) {
 	})
 }
 
+function onEdgePointerEnter(event: PointerEvent, edge: GraphEdge) {
+	clearLinkDetails()
+	const rect = view.getBoundingClientRect()
+	const point = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+	linkDetailsTimeout = setTimeout(() => {
+		const links = getLinkContexts(workspace.directoryStore,
+			layoutState.getTreeNode(edge.from),
+			layoutState.getTreeNode(edge.to))
+		if (links.length) linkDetails = { ...point, links }
+	}, linkDetailsDelay)
+}
+
+function clearLinkDetails() {
+	if (linkDetailsTimeout) clearTimeout(linkDetailsTimeout)
+	linkDetailsTimeout = null
+	linkDetails = null
+}
+
+function onNodePointerEnter(id: string) {
+	hoveredId = id
+	// A link's context is only for hovering the link itself, away from any note
+	clearLinkDetails()
+}
+
 function onNodeClick(event: MouseEvent, node: GraphNode) {
 	// A drag that started on a node pans rather than opens
 	if (dragDistance > dragThreshold) return
@@ -248,7 +294,7 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 >
 	{#if filtered && $pan}
 		<div class="container" style:transform={`translate(${$pan.x}px, ${$pan.y}px)`}>
-			<svg class="edges">
+			<svg class="edges" class:dimmed={highlightNodes != null}>
 				<defs>
 					<!-- Takes the color of the link it ends -->
 					<marker id={arrowId} viewBox="0 0 10 10" refX="10" refY="5"
@@ -264,7 +310,20 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 						<GraphEdgeView {edge} {from} to={edgeEnd(edge, from, to)}
 							arrow={$showGraphArrows ? arrowId : null}
 							added={addedEdges.has(edgeKey(edge))}
+							onpointerenter={e => onEdgePointerEnter(e, edge)}
+							onpointerleave={clearLinkDetails}
 						/>
+					{/if}
+				{/each}
+			</svg>
+
+			<!-- Above the dimmed edges, but behind the nodes and their labels -->
+			<svg class="edges highlight">
+				{#each highlightEdges as edge (edgeKey(edge))}
+					{@const from = screenPosition(edge.from)}
+					{@const to = screenPosition(edge.to)}
+					{#if from && to}
+						<GraphEdgeView {edge} {from} to={edgeEnd(edge, from, to)} arrow={$showGraphArrows ? arrowId : null} highlighted />
 					{/if}
 				{/each}
 			</svg>
@@ -278,10 +337,12 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 						{position}
 						radius={radiusOf(node.id)}
 						hovered={hoveredId === node.id}
+						emphasized={highlightNodes?.has(node.id)}
 						labeled={showLabels}
+						dimmed={isDimmed(node.id)}
 						added={addedNodes.has(node.id)}
 						onclick={e => onNodeClick(e, node)}
-						onpointerenter={() => hoveredId = node.id}
+						onpointerenter={() => onNodePointerEnter(node.id)}
 						onpointerleave={() => { if (hoveredId === node.id) hoveredId = null }}
 					/>
 				{/if}
@@ -296,6 +357,15 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 				{/if}
 			{/each}
 		</div>
+	{/if}
+
+	{#if linkDetails}
+		<LinkDetails links={linkDetails.links}
+			x={linkDetails.x}
+			y={linkDetails.y + linkDetailsOffset}
+			flyParams={{ duration: 300, y: 10 }}
+			style="border: 1px solid var(--borderColor); pointer-events: none"
+		/>
 	{/if}
 
 	{#if $stale}
@@ -338,6 +408,11 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	height: 1px;
 	overflow: visible;
 	pointer-events: none;
+
+	// Links dim by fading their color; see GraphEdgeView
+	&.dimmed {
+		--strength: 20%;
+	}
 }
 
 .staleNotice {
