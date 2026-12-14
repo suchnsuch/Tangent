@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { filterGraph, type GraphFilter } from './filterGraph'
+import { assignGroupColors, filterGraph, type GraphFilter, type GraphFilterSettings, isGraphFilterActive, notesInScope } from './filterGraph'
 import { makeGraph } from './graphTestData'
 
 function filter(overrides: Partial<GraphFilter> = {}): GraphFilter {
@@ -89,5 +89,58 @@ describe('filterGraph', () => {
 		const result = filterGraph(degreeGraph, filter())
 		expect(result.degree.get('A.md')).toBe(2)
 		expect(result.degree.get('B.md')).toBe(1)
+	})
+})
+
+describe('notesInScope', () => {
+	const set = new Set(['A.md', 'B.md', 'C.md'])
+	const scope = new Set(['B.md', 'C.md', 'Elsewhere.md'])
+
+	it('Should keep the set\'s notes that the scope matches', () => {
+		expect(notesInScope(set, scope)).toEqual(new Set(['B.md', 'C.md']))
+	})
+
+	it('Should use whichever one there is', () => {
+		expect(notesInScope(set, null)).toBe(set)
+		expect(notesInScope(null, scope)).toBe(scope)
+	})
+
+	it('Should limit nothing without either', () => {
+		expect(notesInScope(null, null)).toBeNull()
+	})
+})
+
+describe('assignGroupColors', () => {
+	const nodes = makeGraph(['Both.md', 'Urgent.md', 'Neither.md']).nodes
+	const groups = [
+		{ members: new Set(['Both.md']), color: 'work' },
+		{ members: new Set(['Both.md', 'Urgent.md']), color: 'urgent' }
+	]
+
+	it('Should use the first matching group', () => {
+		const colors = assignGroupColors(nodes, groups)
+		expect(colors.get('Both.md')).toBe('work')
+		expect(colors.get('Urgent.md')).toBe('urgent')
+	})
+
+	it('Should leave nodes without a group uncolored', () => {
+		expect(assignGroupColors(nodes, groups).has('Neither.md')).toBe(false)
+	})
+})
+
+describe('isGraphFilterActive', () => {
+	const defaults: GraphFilterSettings = { showTags: true, showUnresolved: true, orphans: 'show', scope: '' }
+
+	it('Should be inactive with the defaults, including a scope of only spaces', () => {
+		expect(isGraphFilterActive(defaults)).toBe(false)
+		expect(isGraphFilterActive({ ...defaults, scope: '  ' })).toBe(false)
+	})
+
+	it('Should be active when anything is hidden', () => {
+		expect(isGraphFilterActive({ ...defaults, showTags: false })).toBe(true)
+		expect(isGraphFilterActive({ ...defaults, showUnresolved: false })).toBe(true)
+		expect(isGraphFilterActive({ ...defaults, orphans: 'hide' })).toBe(true)
+		expect(isGraphFilterActive({ ...defaults, orphans: 'only' })).toBe(true)
+		expect(isGraphFilterActive({ ...defaults, scope: 'Notes with #work' })).toBe(true)
 	})
 })

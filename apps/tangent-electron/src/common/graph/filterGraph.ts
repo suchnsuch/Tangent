@@ -15,6 +15,12 @@ export interface FilteredGraph extends Graph {
 	degree: Map<string, number>
 }
 
+export interface GraphGroup {
+	/** Ids of the nodes matching the group's query */
+	members: Set<string>
+	color: string
+}
+
 /**
  * Applies a filter to a graph. Orphan status and degree are relative to what the filter shows.
  */
@@ -30,6 +36,15 @@ export function filterGraph(graph: Graph, filter: GraphFilter): FilteredGraph {
 		edges: filter.orphans === 'only' ? [] : edges,
 		degree: new Map(nodes.map(n => [n.id, neighbors.get(n.id)?.size ?? 0]))
 	}
+}
+
+/**
+ * The notes a graph may show: those of its set, if it has one, that its scope matches, if it has
+ * one. Null when neither limits it, so every note may be shown.
+ */
+export function notesInScope(setNotes: Set<string>, scopeNotes: Set<string>): Set<string> {
+	if (!setNotes || !scopeNotes) return setNotes ?? scopeNotes
+	return new Set([...setNotes].filter(id => scopeNotes.has(id)))
 }
 
 /** The ids of the nodes a filter shows, before orphans are considered */
@@ -62,4 +77,32 @@ function neighborSets(edges: GraphEdge[]): Map<string, Set<string>> {
 		neighbors.get(to).add(from)
 	}
 	return neighbors
+}
+
+/** The filter as the user sets it, with the scope as its query */
+export interface GraphFilterSettings {
+	showTags: boolean
+	showUnresolved: boolean
+	orphans: OrphanMode
+	scope: string
+}
+
+/** Whether the settings hide or fade any notes, so the controls can show they're in effect */
+export function isGraphFilterActive(settings: GraphFilterSettings): boolean {
+	return !settings.showTags
+		|| !settings.showUnresolved
+		|| settings.orphans !== 'show'
+		|| settings.scope.trim() !== ''
+}
+
+/**
+ * Colors each node by the first group it is a member of. Nodes without a group are left out.
+ */
+export function assignGroupColors(nodes: GraphNode[], groups: GraphGroup[]): Map<string, string> {
+	const colors = new Map<string, string>()
+	for (const node of nodes) {
+		const group = groups.find(g => g.members.has(node.id))
+		if (group) colors.set(node.id, group.color)
+	}
+	return colors
 }

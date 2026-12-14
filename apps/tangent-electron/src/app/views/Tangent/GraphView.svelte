@@ -12,7 +12,7 @@ import { isModKey } from 'app/utils/events'
 import ZoomGesture from 'app/utils/ZoomGesture'
 import type { Point } from 'common/geometry'
 import { GraphDiff } from 'common/graph/diffGraph'
-import { filterGraph, type GraphFilter } from 'common/graph/filterGraph'
+import { assignGroupColors, filterGraph, type GraphFilter, notesInScope } from 'common/graph/filterGraph'
 import { edgeKey, type GraphEdge, type GraphNode } from 'common/graph/graphTypes'
 import type { Circle } from 'common/graph/islandOutline'
 import { findIslands } from 'common/graph/navigateGraph'
@@ -62,11 +62,16 @@ const commandHandler = createCommandHandler([
 ])
 
 // svelte-ignore state_referenced_locally
-const { layoutState, options } = graphState
+const { layoutState, options, scopeIds, groups } = graphState
 const { graph, layout, stale, recentChange } = layoutState
 const {
 	zoom,
 	pan,
+	showTags,
+	showUnresolved,
+	orphans,
+	scope,
+	groups: groupDefinitions,
 	notes
 } = options
 
@@ -110,12 +115,14 @@ let linkDetails: Point & { links: ConnectionInfo[] } = $state(null)
 let linkDetailsTimeout: ReturnType<typeof setTimeout> = null
 
 let filter: GraphFilter = $derived({
-	showTags: true,
-	showUnresolved: true,
-	orphans: 'show',
-	scope: $notes
+	showTags: $showTags,
+	showUnresolved: $showUnresolved,
+	orphans: $orphans,
+	// A scope whose query can't be run limits nothing, with its error in the controls
+	scope: notesInScope($notes, $scope.trim() && $scopeIds ? $scopeIds : null) ?? undefined
 })
 let filtered = $derived($graph ? filterGraph($graph, filter) : null)
+let groupColors = $derived(filtered ? assignGroupColors(filtered.nodes, $groups) : new Map<string, string>())
 // Notes placed again as they got their first link are highlighted as if they were new
 let addedNodes = $derived(new Set([...$recentChange?.diff.addedNodes.map(n => n.id) ?? [], ...$recentChange?.placedAgain ?? []]))
 let addedEdges = $derived(new Set($recentChange?.diff.addedEdges.map(edgeKey)))
@@ -163,6 +170,14 @@ $effect(() => {
 	pan.set(zoomAround($pan, zoomAnchor ?? viewCenter(), appliedZoom, newZoom))
 	appliedZoom = newZoom
 	zoomAnchor = null
+})
+
+// Keep the scope and group queries resolved while the graph is shown
+$effect(() => {
+	// By the time this stops, the prop may already be the next graph's
+	const shown = graphState
+	shown.resolveQueries($scope, $groupDefinitions)
+	return () => shown.stopQueries()
 })
 
 // Fit the graph to the view whenever there's no pan, as on first use
@@ -337,7 +352,8 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-	if (event.defaultPrevented) return
+	// Keys typed into the controls panel are for its inputs
+	if (event.defaultPrevented || event.target !== view) return
 	// A shortcut such as Update Graph's isn't the start of a jump between islands
 	if (commandHandler(event)) {
 		keyboard.cancelAim()
@@ -457,6 +473,7 @@ function keepNodeInView(id: string) {
 						name={node.name}
 						{position}
 						radius={radiusOf(node.id)}
+						color={groupColors.get(node.id)}
 						hovered={!$keyboardActive && hoveredId === node.id}
 						selected={$selectedId === node.id && focusId === node.id}
 						emphasized={highlightNodes?.has(node.id)}

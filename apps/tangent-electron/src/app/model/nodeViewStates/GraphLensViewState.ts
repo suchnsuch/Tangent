@@ -2,6 +2,7 @@ import { derived, type Readable } from 'svelte/store'
 
 import { selectDetailsPane } from 'app/utils/selection'
 import GraphLensView from 'app/views/node-views/GraphLensView.svelte'
+import GraphLensSettingsView from 'app/views/node-views/GraphLensSettingsView.svelte'
 import { noteIdsInSet } from 'common/graph/noteIdsInSet'
 import { type default as GraphLensSettings, graphZoomDefinition } from 'common/settings/GraphLensSettings'
 import ZoomSetting from 'common/settings/ZoomSetting'
@@ -25,14 +26,21 @@ export default class GraphLensViewState implements SetLensViewState {
 		const workspace = parent.context.workspace
 		this.notes = derived(parent.nodes, nodes => noteIdsInSet(workspace.directoryStore.files.path, nodes))
 
-		this.graph = new GraphViewState(workspace.viewState.graphLayout, {
+		const { showTags, showUnresolved, orphans, scope, groups } = settings
+		this.graph = new GraphViewState(workspace, workspace.viewState.graphLayout, {
 			zoom: new ZoomSetting(graphZoomDefinition),
 			pan: new WritableStore(null),
+			showTags,
+			showUnresolved,
+			orphans,
+			scope,
+			groups,
 			notes: this.notes
 		})
 	}
 
 	get viewComponent() { return GraphLensView }
+	get settingsComponent() { return GraphLensSettingsView }
 
 	focus(element: HTMLElement): boolean {
 		if (this.parent.details?.value?.open && selectDetailsPane(element)) return true
@@ -43,5 +51,9 @@ export default class GraphLensViewState implements SetLensViewState {
 			return true
 		}
 		return false
+	}
+
+	dispose() {
+		this.graph.dispose()
 	}
 }

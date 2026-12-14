@@ -7,6 +7,7 @@ let {
 	name = '',
 	position,
 	radius,
+	color = null,
 	hovered = false,
 	selected = false,
 	emphasized = false,
@@ -26,6 +27,8 @@ let {
 	/** Screen position of the node's center */
 	position: Point
 	radius: number
+	/** A group color, replacing the default node color */
+	color?: string
 	hovered?: boolean
 	/** Selected with the keyboard */
 	selected?: boolean
@@ -67,6 +70,7 @@ let {
 	class:removed
 	style:transform={`translate(${position.x}px, ${position.y}px)`}
 	style:--radius={radius + 'px'}
+	style:--groupColor={color}
 	{onclick}
 	{oncontextmenu}
 	{onpointerenter}
@@ -97,16 +101,16 @@ let {
 		height: calc(var(--radius) * 2);
 		border-radius: 50%;
 		box-sizing: border-box;
-		background: color-mix(in srgb, var(--deemphasizedTextColor) var(--strength), transparent);
+		background: color-mix(in srgb, var(--groupColor, var(--deemphasizedTextColor)) var(--strength), transparent);
 	}
 
 	&.tag .dot {
-		background: color-mix(in srgb, var(--accentDeemphasizedBackgroundColor) var(--strength), transparent);
+		background: color-mix(in srgb, var(--groupColor, var(--accentDeemphasizedBackgroundColor)) var(--strength), transparent);
 	}
 
 	&.unresolved .dot {
 		background: none;
-		border: 1px solid color-mix(in srgb, var(--deemphasizedTextColor) var(--strength), transparent);
+		border: 1px solid color-mix(in srgb, var(--groupColor, var(--deemphasizedTextColor)) var(--strength), transparent);
 	}
 
 	&.hovered .dot, &.selected .dot, &.pinnedHere .dot {

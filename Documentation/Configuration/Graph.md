@@ -9,3 +9,5 @@ The **Link Thickness** setting defines how thick the links between notes are dra
 The **Label Zoom** setting defines how far you need to zoom into the Graph View before note names appear. Hovering over or selecting a note always shows its name and the names of the notes it connects to.
 
 When **Update Graph Automatically** is enabled, which it is by default, notes you add or remove appear in the Graph View without you choosing **Update**. New notes are placed near the notes they link to, and no note that is already in the graph moves. When disabled, the Graph View shows a notice listing what changed and waits for you to choose **Update**.
+
+The filters and groups of the Graph View are not part of these settings. They are found in the Graph Filters, next to the search button, while the Graph View is open.

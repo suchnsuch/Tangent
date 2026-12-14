@@ -155,6 +155,11 @@ $effect(() => {
 	})
 })
 
+/** Puts an open menu back by its button, for when the button has moved */
+export function updatePosition() {
+	popper?.update()
+}
+
 function removePopup() {
 	if (popper) {
 		popper.destroy()

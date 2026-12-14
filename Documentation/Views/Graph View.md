@@ -4,7 +4,7 @@ Where the [[Map View]] shows the path you took, the Graph View shows the whole w
 
 You can open the Graph View by zooming out from the [[Map View]], by clicking the graph button next to the Map View button, or with `Cmd/Ctrl+Shift+G`. Zooming back in, or pressing `Escape`, takes you back.
 
-The Graph View is the [[Graph Lens]] of your whole workspace, shown filling the window. To see only the notes in one folder, [[Queries|query]], or tag, give that set a Graph Lens instead. It opens as a panel in the [[Thread View]] and shows each note at the same place as the Graph View does.
+The Graph View is the [[Graph Lens]] of your whole workspace, shown filling the window. To see only the notes in one folder, [[Queries|query]], or tag, give that set a Graph Lens instead. It opens as a panel in the [[Thread View]], with its own filters and groups, and shows each note at the same place as the Graph View does.
 
 # Reading the Graph
 Each note is a dot. The more notes a note links to or is linked from, the larger its dot. Tags are drawn in the accent color, and links to notes that don't exist yet are drawn as hollow circles.
@@ -39,4 +39,16 @@ An arrow key picks the connected note that lies most clearly in that direction, 
 
 To get to another group of connected notes, or a note without connections, hold `Cmd` (`Ctrl` on Windows and Linux) instead. A faint outline appears around every group, and a stronger one around the group you're in. Each arrow key moves the strong outline to the nearest other group in that direction, with a ring on the note you would land on. Let go to move there.
 
-Your zoom and position are not saved: after a restart, the Graph View opens with all of its notes in view.
+# Filters and Groups
+The filter button next to the search button opens the Graph Filters, where you can narrow down what the graph shows:
+* **Scope** limits the graph to the notes found by a [[Query Syntax|query]], such as `Notes in [[Projects]]` or `Notes with #work`. Tags and missing notes linked from those notes are shown too.
+* **Tags** and **Unresolved links** show or hide tags and links to notes that don't exist yet.
+* **Orphans** shows, hides, or shows only the notes that have no connections to anything else in the current graph.
+
+Filters never move notes around; a filtered graph shows its notes in the same places as the full graph. While a scope or one of the filters is hiding notes, a dot on the filter button reminds you, even with the Graph Filters closed.
+
+The filters and groups are saved with the workspace and shared by every window. Your zoom and position are not: after a restart, the Graph View opens with all of its notes in view.
+
+Groups color the notes that match a query. Add a group, write a query, and pick a color. A note takes the color of the first group it matches. If a group's query can't be run, for example because it isn't finished yet, the reason appears under it and the group colors nothing.
+
+Scopes and groups both use queries, which start with what to find, usually `Notes`. Put text in quotes, such as `Notes named 'Recipes'`, and the names of folders and notes in double brackets, such as `Notes in [[Projects]]`. See [[Queries]] for more.

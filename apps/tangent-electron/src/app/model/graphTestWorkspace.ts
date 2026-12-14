@@ -1,3 +1,5 @@
+import type { QueryError } from '@such-n-such/tangent-query-parser'
+
 import { StructureType } from 'common/indexing/indexTypes'
 import { WritableStore } from 'common/stores'
 import { DirectoryStore, type TreeNode } from 'common/trees'
@@ -25,6 +27,14 @@ export function note(name: string, links: string[] = []): TreeNode {
 			}))
 		}
 	}
+}
+
+/** What the fake workspace's queries return, by query */
+export const queryResults: { [query: string]: { items?: { path: string }[], errors?: QueryError[] } } = {
+	'Notes with #first': { items: [{ path: `${root}/A.md` }, { path: `${root}/B.md` }] },
+	'Notes with #last': { items: [{ path: `${root}/C.md` }] },
+	'Notes with (': { errors: [{ start: 11, end: 12, message: 'The query isn\'t finished.' }] },
+	'todo': { errors: [{ start: 0, end: 4, message: 'Unexpected token "todo". Expected a: "keyword.other.form"' }] }
 }
 
 export interface FakeWorkspace {
@@ -56,7 +66,10 @@ export function makeWorkspace(notes: TreeNode[], storedText: string = null, hadS
 					stored.text = text
 				}
 			},
-			postMessage: (message: UserMessage) => messages.push(message)
+			postMessage: (message: UserMessage) => messages.push(message),
+			query: {
+				resultsForQuery: async (query: string) => queryResults[query] ?? { items: [] }
+			}
 		}
 	} as unknown as Workspace
 	return { workspace, files, store, saved, messages, stored, hasSavedLayout: new WritableStore(hadSavedLayout), updateAutomatically }
