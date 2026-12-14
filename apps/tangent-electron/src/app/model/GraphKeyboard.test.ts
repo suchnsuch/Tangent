@@ -137,6 +137,59 @@ describe('GraphKeyboard', () => {
 		})
 	})
 
+	describe('Aiming with Shift', () => {
+		beforeEach(() => {
+			view.hoveredId = 'Hub.md'
+		})
+
+		it('Should start aiming from the highlighted node without using the key', () => {
+			expect(keyboard.keydown('Shift', { shift: true })).toBe(false)
+			expect(keyboard.aim.value).toEqual({ mode: 'neighbor', origin: 'Hub.md', target: 'Hub.md' })
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+
+		it('Should move the aim but not the selection, then move there on letting go', () => {
+			keyboard.keydown('Shift', { shift: true })
+			expect(keyboard.keydown('ArrowDown', { shift: true })).toBe(true)
+			expect(keyboard.aim.value.target).toBe('Down.md')
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+
+			keyboard.keyup('Shift')
+			expect(keyboard.aim.value).toBe(null)
+			expect(keyboard.selectedId.value).toBe('Down.md')
+		})
+
+		it('Should aim only among the starting node and its neighbors', () => {
+			keyboard.keydown('Shift', { shift: true })
+			keyboard.keydown('ArrowRight', { shift: true })
+			keyboard.keydown('ArrowRight', { shift: true })
+			// Far.md is further right, but isn't linked to Hub.md
+			expect(keyboard.aim.value.target).toBe('Right.md')
+		})
+
+		it('Should stop aiming without moving on Escape, even while Shift is held', () => {
+			keyboard.keydown('Shift', { shift: true })
+			keyboard.keydown('ArrowDown', { shift: true })
+			expect(keyboard.keydown('Escape', { shift: true })).toBe(true)
+			keyboard.keyup('Shift')
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+
+		it('Should leave Shift with other keys alone, such as shortcuts', () => {
+			keyboard.keydown('Shift', { shift: true })
+			expect(keyboard.keydown('Enter', { shift: true })).toBe(false)
+			expect(view.opened).toEqual([])
+		})
+
+		it('Should stop aiming when the view loses focus', () => {
+			keyboard.keydown('Shift', { shift: true })
+			keyboard.keydown('ArrowDown', { shift: true })
+			keyboard.cancelAim()
+			keyboard.keyup('Shift')
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+	})
+
 	describe('Pinning', () => {
 		it('Should pin a node and select it, so the arrows start there', () => {
 			keyboard.togglePin('Hub.md')
@@ -175,6 +228,18 @@ describe('GraphKeyboard', () => {
 	})
 
 	describe('Escape', () => {
+		it('Should undo one thing per press: the aim, the pin, then leave', () => {
+			keyboard.togglePin('Hub.md')
+			keyboard.keydown('Shift', { shift: true })
+			keyboard.keydown('ArrowDown', { shift: true })
+			expect(keyboard.keydown('Escape')).toBe(true)
+			expect(keyboard.aim.value).toBe(null)
+			expect(keyboard.shownPinId).toBe('Hub.md')
+			expect(keyboard.keydown('Escape')).toBe(true)
+			expect(keyboard.shownPinId).toBe(null)
+			expect(keyboard.keydown('Escape')).toBe(false)
+		})
+
 		it('Should unpin first, which clears the selection with it', () => {
 			keyboard.togglePin('Hub.md')
 			keyboard.keydown('ArrowRight')

@@ -4,6 +4,8 @@ import type { GraphLayout } from './layoutGraph'
 
 /** Neighbors further than this from the requested direction (cos 60°) are never chosen */
 const MIN_ALIGNMENT = .5
+/** Anything in front of the node, i.e. less than 90° from the direction */
+const IN_FRONT = Number.MIN_VALUE
 
 export const arrowDirections: { [key: string]: Point } = {
 	ArrowUp: { x: 0, y: -1 },
@@ -61,4 +63,15 @@ function headingScore(from: Point, to: Point, { direction, minAlignment }: Headi
  */
 export function neighborInDirection(edges: GraphEdge[], layout: GraphLayout, fromId: string, direction: Point): string {
 	return bestInDirection(neighborsOf(edges, fromId), layout, fromId, { direction, minAlignment: MIN_ALIGNMENT })
+}
+
+/**
+ * Picks the node among `ids` that is nearest in a direction from a node, looking at everything
+ * on that side of it rather than only close to the direction. Stepping from node to node this way
+ * reaches nodes that `neighborInDirection` never picks, because a closer or better-aligned one wins.
+ * @param direction A unit vector, e.g. from `arrowDirections`
+ * @returns The node's id, or null if none lies on that side
+ */
+export function nearestInDirection(ids: Iterable<string>, layout: GraphLayout, fromId: string, direction: Point): string {
+	return bestInDirection(ids, layout, fromId, { direction, minAlignment: IN_FRONT })
 }

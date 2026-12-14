@@ -12,6 +12,7 @@ let {
 	emphasized = false,
 	labeled = false,
 	pinned = null,
+	aimedAt = false,
 	dimmed = false,
 	added = false,
 	removed = false,
@@ -37,6 +38,8 @@ let {
 	 * hovered or selected, 'away' once another node is.
 	 */
 	pinned?: 'here' | 'away'
+	/** Where the keyboard will move once the modifier key is let go */
+	aimedAt?: boolean
 	dimmed?: boolean
 	added?: boolean
 	/** A ghost of a node removed by the last update, which fades out */
@@ -58,6 +61,7 @@ let {
 	class:emphasized
 	class:pinned={pinned != null}
 	class:pinnedHere={pinned === 'here'}
+	class:aimedAt
 	class:dimmed
 	class:added
 	class:removed
@@ -70,7 +74,7 @@ let {
 >
 	<span class="dot"></span>
 	<!-- Labels that can't show aren't rendered at all, as hundreds of hidden ones slow down zooming -->
-	{#if name && (labeled || hovered || selected || emphasized || pinned || added)}
+	{#if name && (labeled || hovered || selected || emphasized || pinned || aimedAt || added)}
 		<span class="label">{name}</span>
 	{/if}
 </div>
@@ -111,6 +115,11 @@ let {
 
 	&.pinned .dot {
 		box-shadow: 0 0 0 2px var(--noteBackgroundColor), 0 0 0 4px var(--accentBackgroundColor);
+	}
+
+	// Only the ring changes, so the note still looks as it will once you move there
+	&.aimedAt .dot {
+		box-shadow: 0 0 0 2px var(--noteBackgroundColor), 0 0 0 4px var(--accentActiveBackgroundColor);
 	}
 
 	// Labels let the pointer through, so a label never covers another node

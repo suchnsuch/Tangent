@@ -98,7 +98,7 @@ const keyboard = new GraphKeyboard({
 	keepInView: keepNodeInView,
 	open: id => openNode(id, keyEvent)
 })
-const { selectedId, keyboardActive, pinnedId } = keyboard
+const { selectedId, keyboardActive, pinnedId, aim } = keyboard
 // As `keyboard.focusId` and `keyboard.shownPinId`, read through the stores so the view follows them
 let focusId = $derived($keyboardActive ? $selectedId : hoveredId ?? $selectedId)
 let linkDetails: Point & { links: ConnectionInfo[] } = $state(null)
@@ -325,9 +325,9 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 function onKeydown(event: KeyboardEvent) {
 	if (event.defaultPrevented || commandHandler(event)) return
 	if (pane && openWithModifiers(event)) return
-	if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+	if (event.altKey || event.ctrlKey || event.metaKey) return
 	keyEvent = event
-	if (keyboard.keydown(event.key)) event.preventDefault()
+	if (keyboard.keydown(event.key, { shift: event.shiftKey })) event.preventDefault()
 }
 
 /** Enter with Shift or Alt opens a note like a click with the same key held */
@@ -335,7 +335,10 @@ function openWithModifiers(event: KeyboardEvent) {
 	const held = event.shiftKey || event.altKey
 	if (event.key !== 'Enter' || !held) return false
 
-	if (focusId) openNode(focusId, event)
+	// Holding Shift may be aiming at another node by now
+	const id = $aim?.target ?? focusId
+	keyboard.cancelAim()
+	if (id) openNode(id, event)
 	event.preventDefault()
 	return true
 }
@@ -374,6 +377,8 @@ function keepNodeInView(id: string) {
 	onclick={onViewClick}
 	onpointermove={onPointerMove}
 	onkeydown={onKeydown}
+	onkeyup={e => keyboard.keyup(e.key)}
+	onblur={() => keyboard.cancelAim()}
 >
 	{#if filtered && $pan}
 		<div class="container" style:transform={`translate(${$pan.x}px, ${$pan.y}px)`}>
@@ -425,6 +430,7 @@ function keepNodeInView(id: string) {
 						labeled={showLabels}
 						dimmed={isDimmed(node.id)}
 						pinned={pinStateOf(node.id)}
+						aimedAt={$aim?.target === node.id}
 						added={addedNodes.has(node.id)}
 						onclick={e => onNodeClick(e, node)}
 						oncontextmenu={e => onNodeContextMenu(e, node)}

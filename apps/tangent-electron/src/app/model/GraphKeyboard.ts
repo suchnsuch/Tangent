@@ -1,7 +1,23 @@
 import type { GraphEdge, GraphNode } from 'common/graph/graphTypes'
 import type { GraphLayout } from 'common/graph/layoutGraph'
-import { arrowDirections, neighborInDirection, neighborsOf } from 'common/graph/navigateGraph'
+import { arrowDirections, nearestInDirection, neighborInDirection, neighborsOf } from 'common/graph/navigateGraph'
 import { WritableStore } from 'common/stores'
+
+/**
+ * Aiming while a modifier key is held: the arrows move `target`, marked with a ring, and letting go
+ * of the key moves there. With Shift, the aim stays among `origin` and its neighbors.
+ */
+export interface GraphAim {
+	mode: 'neighbor'
+	/** The node aiming started from */
+	origin: string
+	target: string
+}
+
+/** The modifier keys held with a key press */
+export interface GraphKeyModifiers {
+	shift?: boolean
+}
 
 /** What keyboard navigation reads from the graph view, and asks of it */
 export interface GraphKeyboardContext {
@@ -32,6 +48,7 @@ export default class GraphKeyboard {
 	readonly keyboardActive = new WritableStore(false)
 	/** A pinned node keeps it and its neighbors highlighted while you explore them */
 	readonly pinnedId = new WritableStore<string>(null)
+	readonly aim = new WritableStore<GraphAim>(null)
 
 	constructor(context: GraphKeyboardContext) {
 		this.context = context
@@ -78,17 +95,24 @@ export default class GraphKeyboard {
 	 * Handles a key press
 	 * @returns Whether the key was used, so the view prevents its default
 	 */
-	keydown(key: string): boolean {
+	keydown(key: string, modifiers: GraphKeyModifiers = {}): boolean {
 		const { shown, layout } = this.context
 		if (!shown || !layout) return false
 
 		if (key === 'Escape') return this.escape()
 
 		const start = this.startingNode()
+		if (key === 'Shift') {
+			// Holding the key isn't a use of it
+			this.startAim(start)
+			return false
+		}
 		if (arrowDirections[key]) {
-			this.move(start, key)
+			this.move(start, key, modifiers)
 			return true
 		}
+		// Shift only goes with the arrows
+		if (modifiers.shift) return false
 		if (key === 'Enter' && start) {
 			this.context.open(start)
 			return true
@@ -113,18 +137,53 @@ export default class GraphKeyboard {
 		return pinned ? edges.filter(e => pinned.has(e.from) && pinned.has(e.to)) : edges
 	}
 
-	/** Moves the selection with an arrow key */
-	private move(start: string, key: string) {
+	/** Starts aiming from the node you're at */
+	private startAim(start: string) {
+		if (this.aim.value || !start) return
 		this.keyboardActive.set(true)
-		this.selectNode(start
-			? neighborInDirection(this.navigableEdges, this.context.layout, start, arrowDirections[key]) ?? start
-			: this.context.nodeNearestCenter())
+		this.selectNode(start)
+		this.aim.set({ mode: 'neighbor', origin: start, target: start })
+	}
+
+	/** Moves the selection with an arrow key, or the aim while a modifier is held */
+	private move(start: string, key: string, modifiers: GraphKeyModifiers) {
+		this.keyboardActive.set(true)
+		if (!start) {
+			this.selectNode(this.context.nodeNearestCenter())
+		}
+		else if (modifiers.shift) {
+			// The highlight stays on the node you aim from
+			if (!this.aim.value) this.selectNode(start)
+			this.aimAtNeighbor(this.navigableEdges, start, key)
+		}
+		else {
+			this.selectNode(neighborInDirection(this.navigableEdges, this.context.layout, start, arrowDirections[key]) ?? start)
+		}
+	}
+
+	keyup(key: string) {
+		// Letting go of Shift moves to the node aimed at
+		const aim = this.aim.value
+		if (key === 'Shift' && aim?.mode === 'neighbor') {
+			this.aim.set(null)
+			this.selectNode(aim.target)
+		}
+	}
+
+	/** Lets go of an aim without moving, e.g. when the view loses focus while a key is held */
+	cancelAim() {
+		this.aim.set(null)
 	}
 
 	/**
-	 * Undoes one thing per press. Once nothing is left the key isn't used, so the graph is left.
+	 * Undoes one thing per press, in this order: an aim, the pin, the selection. Once nothing is
+	 * left the key isn't used, so the graph is left.
 	 */
 	escape(): boolean {
+		if (this.aim.value) {
+			this.cancelAim()
+			return true
+		}
 		if (this.shownPinId) {
 			this.unpin()
 			return true
@@ -140,6 +199,19 @@ export default class GraphKeyboard {
 	/** Hands the highlight back to hovering; for when the mouse actually moves */
 	pointerMoved() {
 		this.keyboardActive.set(false)
+	}
+
+	/**
+	 * Shift+arrow moves the aim from wherever it is to the nearest node in that direction, among the
+	 * node you started from and its neighbors
+	 */
+	private aimAtNeighbor(edges: GraphEdge[], start: string, key: string) {
+		const origin = this.aim.value?.origin ?? start
+		const candidates = [origin, ...neighborsOf(edges, origin)]
+		const target = nearestInDirection(candidates, this.context.layout, this.aim.value?.target ?? origin, arrowDirections[key])
+		if (!target) return
+		this.aim.set({ mode: 'neighbor', origin, target })
+		this.context.keepInView(target)
 	}
 
 	private clearSelection() {

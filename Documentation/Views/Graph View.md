@@ -35,4 +35,6 @@ Click a note to open it in the [[Thread View]]. Clicking a hollow circle opens t
 
 You can also use the keyboard. The arrow keys select a note and move between connected notes, starting from the note under your mouse or, if there is none, the note closest to the middle of the view. Press `Enter` to open the selected note. Press `Escape` to let go of the selected note, and once nothing is selected, `Escape` takes you back to the [[Map View]].
 
+An arrow key picks the connected note that lies most clearly in that direction, so a note sitting close to another one can be hard to reach. To reach any connected note, hold `Shift`: a ring appears around the note you're at. Use the arrow keys to move the ring between that note and the notes it connects to; each press moves it to the nearest of them in that direction, including back to where you started. Let go of `Shift` to move to the marked note, or press `Escape` first to stay where you are.
+
 Your zoom and position are not saved: after a restart, the Graph View opens with all of its notes in view.
