@@ -17,7 +17,12 @@ export default class DuplicateNodeCommand extends WorkspaceCommand {
 		})
 	}
 
+	canExecute(context?: DuplicateNodeCommandContext) {
+		return !this.isWorkspaceFolder(context?.target ?? this.workspace.viewState.tangent.currentNode.value)
+	}
+
 	execute(context?: DuplicateNodeCommandContext) {
+		if (!this.canExecute(context)) return
 		const target = context?.target ?? this.workspace.viewState.tangent.currentNode.value
 		
 		if (!target) {

@@ -4,7 +4,7 @@ Where the [[Map View]] shows the path you took, the Graph View shows the whole w
 
 You can open the Graph View by zooming out from the [[Map View]], by clicking the graph button next to the Map View button, or with `Cmd/Ctrl+Shift+G`. Zooming back in, or pressing `Escape`, takes you back.
 
-The Graph View is the [[Graph Lens]] of your whole workspace, shown filling the window. To see only the notes in one folder, [[Queries|query]], or tag, give that set a Graph Lens instead. It opens as a panel in the [[Thread View]], with its own filters and groups, and shows each note at the same place as the Graph View does.
+The Graph View is the [[Graph Lens]] of your whole workspace, which is a [[Sets|set]] of its own, shown filling the window. To see only the notes in one folder, [[Queries|query]], or tag, give that set a Graph Lens instead. It opens as a panel in the [[Thread View]], with its own filters and groups, and shows each note at the same place as the Graph View does.
 
 # Reading the Graph
 Each note is a dot. The more notes a note links to or is linked from, the larger its dot. Tags are drawn in the accent color, and links to notes that don't exist yet are drawn as hollow circles.

@@ -157,4 +157,21 @@ describe('Session file error resiliancy', () => {
 			}
 		])
 	})
+
+	it('Should restore the workspace folder itself in a thread', () => {
+		const root = store.files
+		const saved = new Session({
+			store,
+			file: null,
+			json: { threadHistory: [{ thread: ['FILES/file.md'], currentNode: 'FILES/file.md' }] }
+		})
+		saved.threadHistory.splice(0, 1, { thread: [store.files.children[0], root], currentNode: root })
+
+		const json = saved.getRawValues('file')
+		expect(json.threadHistory[0]).toEqual({ thread: ['FILES/file.md', 'FILES/'], currentNode: 'FILES/' })
+
+		const restored = new Session({ store, file: null, json })
+		expect(restored.threadHistory.get(0).currentNode).toBe(root)
+		expect(restored._store.placeholders.size).toEqual(0)
+	})
 })

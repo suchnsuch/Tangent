@@ -21,6 +21,7 @@ import ToggleFocusModeCommand from './ToggleFocusMode'
 import OpenPreferencesCommand from './OpenPreferences'
 import OpenLogsCommand from './OpenLogs'
 import OpenWorkspaceCommand from './OpenWorkspace'
+import ShowWorkspaceCommand from './ShowWorkspace'
 import ZoomCommand from './Zoom'
 import SaveCurrentFileCommand from './SaveCurrentFile'
 import { FloatWindowCommand, FullscreenWindowCommand } from './WindowCommands'
@@ -78,6 +79,7 @@ function createAllCommands(workspace: Workspace) {
 	return {
 
 		openWorkspace: new OpenWorkspaceCommand(workspace),
+		showWorkspace: new ShowWorkspaceCommand(workspace),
 
 		toggleLeftSidebar: new ToggleSidebarCommand(workspace),
 		openPreferences: new OpenPreferencesCommand(workspace),
