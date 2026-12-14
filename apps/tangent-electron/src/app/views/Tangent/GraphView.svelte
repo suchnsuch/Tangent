@@ -8,17 +8,21 @@ import GraphKeyboard from 'app/model/GraphKeyboard'
 import type GraphViewState from 'app/model/GraphViewState'
 import { appendContextTemplate } from 'app/model/menus'
 import { startDrag } from 'app/utils/dragging'
+import { isModKey } from 'app/utils/events'
 import ZoomGesture from 'app/utils/ZoomGesture'
 import type { Point } from 'common/geometry'
 import { GraphDiff } from 'common/graph/diffGraph'
 import { filterGraph, type GraphFilter } from 'common/graph/filterGraph'
 import { edgeKey, type GraphEdge, type GraphNode } from 'common/graph/graphTypes'
+import type { Circle } from 'common/graph/islandOutline'
+import { findIslands } from 'common/graph/navigateGraph'
 import { centerPoints, fitPoints, keepInView, nearestNode, zoomAround } from 'common/graph/viewport'
 import type { ConnectionInfo } from 'common/indexing/indexTypes'
 import { getLinkContexts } from 'common/indexing/structureUtils'
 import type { TreeNode } from 'common/trees'
 import LinkDetails from 'app/views/summaries/LinkDetails.svelte'
 import GraphEdgeView from './GraphEdgeView.svelte'
+import GraphLassos from './GraphLassos.svelte'
 import GraphNodeView from './GraphNodeView.svelte'
 
 const workspace = getContext('workspace') as Workspace
@@ -93,6 +97,7 @@ let keyEvent: KeyboardEvent = null
 const keyboard = new GraphKeyboard({
 	get shown() { return filtered },
 	get layout() { return $layout },
+	get islands() { return islands },
 	get hoveredId() { return hoveredId },
 	nodeNearestCenter,
 	keepInView: keepNodeInView,
@@ -130,6 +135,9 @@ let highlightNodes = $derived(highlightIds.length
 // Past the label zoom every node shows its name; before it, only highlighted ones do
 let showLabels = $derived($zoom >= $graphLabelZoom)
 let nodeScale = $derived(Math.min(maxNodeScale, Math.max(minNodeScale, Math.sqrt($zoom))))
+
+// Which island of linked nodes each shown node is in, for jumping between islands
+let islands = $derived(filtered ? findIslands(filtered.nodes.map(n => n.id), filtered.edges) : new Map<string, number>())
 
 // The zoom that node positions were last computed for, so pan can follow zoom changes
 let appliedZoom = zoom.value
@@ -217,6 +225,12 @@ function screenPosition(id: string): Point {
 	const p = $layout?.get(id)
 	if (!p) return null
 	return { x: p.x * $zoom, y: p.y * $zoom }
+}
+
+/** Where a node is drawn, before panning, or null when it isn't */
+function circleOf(id: string): Circle {
+	const p = screenPosition(id)
+	return p && { ...p, r: radiusOf(id) }
 }
 
 function onWheel(event: WheelEvent) {
@@ -323,11 +337,21 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-	if (event.defaultPrevented || commandHandler(event)) return
+	if (event.defaultPrevented) return
+	// A shortcut such as Update Graph's isn't the start of a jump between islands
+	if (commandHandler(event)) {
+		keyboard.cancelAim()
+		return
+	}
 	if (pane && openWithModifiers(event)) return
-	if (event.altKey || event.ctrlKey || event.metaKey) return
+	if (hasUnusedModifier(event)) return
 	keyEvent = event
-	if (keyboard.keydown(event.key, { shift: event.shiftKey })) event.preventDefault()
+	if (keyboard.keydown(event.key, { shift: event.shiftKey, mod: isModKey(event) })) event.preventDefault()
+}
+
+/** Whether a key is held that graph navigation doesn't use, e.g. Ctrl on macOS */
+function hasUnusedModifier(event: KeyboardEvent) {
+	return event.altKey || ((event.ctrlKey || event.metaKey) && !isModKey(event))
 }
 
 /** Enter with Shift or Alt opens a note like a click with the same key held */
@@ -404,6 +428,15 @@ function keepNodeInView(id: string) {
 					{/if}
 				{/each}
 			</svg>
+
+			{#if $aim?.mode === 'island'}
+				<!-- A lasso around every island while aiming at them, so you can see where you can go -->
+				<GraphLassos nodes={filtered.nodes} edges={filtered.edges}
+					{islands}
+					aimedIsland={islands.get($aim?.target)}
+					{circleOf}
+				/>
+			{/if}
 
 			<!-- Above the dimmed edges, but behind the nodes and their labels -->
 			<svg class="edges highlight">
@@ -500,7 +533,9 @@ function keepNodeInView(id: string) {
 	height: 1px;
 	overflow: visible;
 	pointer-events: none;
+}
 
+.edges {
 	// Links dim by fading their color; see GraphEdgeView
 	&.dimmed {
 		--strength: 20%;

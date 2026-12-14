@@ -14,6 +14,40 @@ export const arrowDirections: { [key: string]: Point } = {
 	ArrowRight: { x: 1, y: 0 }
 }
 
+/**
+ * Which island each node belongs to: nodes connected through links, in either direction, share an
+ * island, and a node without links is an island of its own
+ * @returns An island number for each node, the same for nodes in the same island
+ */
+export function findIslands(ids: string[], edges: GraphEdge[]): Map<string, number> {
+	const linked = new Map<string, string[]>(ids.map(id => [id, []]))
+	for (const edge of edges) {
+		linked.get(edge.from)?.push(edge.to)
+		linked.get(edge.to)?.push(edge.from)
+	}
+
+	const islands = new Map<string, number>()
+	let island = 0
+	for (const id of ids) {
+		if (islands.has(id)) continue
+		for (const member of connectedTo(id, linked)) islands.set(member, island)
+		island++
+	}
+	return islands
+}
+
+/** Every node that can be reached from a node, itself included */
+function connectedTo(id: string, linked: Map<string, string[]>) {
+	// Nodes added while going over the set are visited too
+	const found = new Set([id])
+	for (const node of found) {
+		for (const next of linked.get(node)) {
+			if (linked.has(next)) found.add(next)
+		}
+	}
+	return found
+}
+
 /** The nodes a node is linked to, in either direction */
 export function neighborsOf(edges: GraphEdge[], id: string): string[] {
 	const result = new Set<string>()

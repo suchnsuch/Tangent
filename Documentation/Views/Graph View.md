@@ -37,4 +37,6 @@ You can also use the keyboard. The arrow keys select a note and move between con
 
 An arrow key picks the connected note that lies most clearly in that direction, so a note sitting close to another one can be hard to reach. To reach any connected note, hold `Shift`: a ring appears around the note you're at. Use the arrow keys to move the ring between that note and the notes it connects to; each press moves it to the nearest of them in that direction, including back to where you started. Let go of `Shift` to move to the marked note, or press `Escape` first to stay where you are.
 
+To get to another group of connected notes, or a note without connections, hold `Cmd` (`Ctrl` on Windows and Linux) instead. A faint outline appears around every group, and a stronger one around the group you're in. Each arrow key moves the strong outline to the nearest other group in that direction, with a ring on the note you would land on. Let go to move there.
+
 Your zoom and position are not saved: after a restart, the Graph View opens with all of its notes in view.

@@ -4,6 +4,7 @@ import type { Point } from 'common/geometry'
 import { getDocumentationGraph, makeGraph } from './graphTestData'
 import type { Graph } from './graphTypes'
 import { type GraphLayout, layoutGraph } from './layoutGraph'
+import { findIslands } from './navigateGraph'
 import { mulberry32 } from './seededRandom'
 
 function shuffled<T>(items: T[], seed: number): T[] {
@@ -40,31 +41,12 @@ function pairsOf<T>(items: T[]): [T, T][] {
 	return items.flatMap((a, i) => items.slice(i + 1).map((b): [T, T] => [a, b]))
 }
 
-/** Islands of a graph as lists of ids, using undirected edges */
+/** Islands of a graph as lists of ids, largest first */
 function islandsOf(graph: Graph): string[][] {
-	const neighbors = new Map<string, string[]>(graph.nodes.map(n => [n.id, []]))
-	for (const e of graph.edges) {
-		neighbors.get(e.from).push(e.to)
-		neighbors.get(e.to).push(e.from)
-	}
-	const seen = new Set<string>()
 	const result: string[][] = []
-	for (const node of graph.nodes) {
-		if (seen.has(node.id)) continue
-		const island: string[] = []
-		const queue = [node.id]
-		seen.add(node.id)
-		while (queue.length) {
-			const id = queue.pop()
-			island.push(id)
-			for (const n of neighbors.get(id)) {
-				if (!seen.has(n)) {
-					seen.add(n)
-					queue.push(n)
-				}
-			}
-		}
-		result.push(island)
+	for (const [id, island] of findIslands(graph.nodes.map(n => n.id), graph.edges)) {
+		result[island] ??= []
+		result[island].push(id)
 	}
 	return result.sort((a, b) => b.length - a.length)
 }

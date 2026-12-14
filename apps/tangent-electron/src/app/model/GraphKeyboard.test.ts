@@ -38,6 +38,7 @@ function makeView(): FakeView {
 			['Hub.md', 'Right.md', 'Down.md', 'Far.md', 'Lonely.md'],
 			[['Hub.md', 'Right.md'], ['Down.md', 'Hub.md'], ['Right.md', 'Far.md']]),
 		layout,
+		islands: new Map([['Hub.md', 0], ['Right.md', 0], ['Down.md', 0], ['Far.md', 0], ['Lonely.md', 1]]),
 		hoveredId: null,
 		nearest: 'Hub.md',
 		keptInView: [],
@@ -55,7 +56,7 @@ describe('GraphKeyboard', () => {
 
 	beforeEach(() => {
 		view = makeView()
-		keyboard = new GraphKeyboard(view)
+		keyboard = new GraphKeyboard(view, 'Meta')
 	})
 
 	describe('Arrow keys', () => {
@@ -187,6 +188,57 @@ describe('GraphKeyboard', () => {
 			keyboard.cancelAim()
 			keyboard.keyup('Shift')
 			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+	})
+
+	describe('Aiming at islands with Mod', () => {
+		beforeEach(() => {
+			view.hoveredId = 'Hub.md'
+		})
+
+		it('Should aim at the nearest node of another island, then move there on letting go', () => {
+			expect(keyboard.keydown('Meta', { mod: true })).toBe(false)
+			expect(keyboard.keydown('ArrowDown', { mod: true })).toBe(true)
+			expect(keyboard.aim.value).toEqual({ mode: 'island', origin: 'Hub.md', target: 'Lonely.md' })
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+
+			keyboard.keyup('Meta')
+			expect(keyboard.aim.value).toBe(null)
+			expect(keyboard.selectedId.value).toBe('Lonely.md')
+			expect(keyboard.keyboardActive.value).toBe(true)
+		})
+
+		it('Should step from island to island, not within one', () => {
+			keyboard.keydown('Meta', { mod: true })
+			keyboard.keydown('ArrowRight', { mod: true })
+			// Right.md and Far.md are closer, but in Hub.md's own island
+			expect(keyboard.aim.value.target).toBe('Lonely.md')
+		})
+
+		it('Should leave a pin behind when moving to another island', () => {
+			keyboard.togglePin('Hub.md')
+			keyboard.keydown('Meta', { mod: true })
+			keyboard.keydown('ArrowDown', { mod: true })
+			keyboard.keyup('Meta')
+			expect(keyboard.pinnedId.value).toBe(null)
+			expect(keyboard.selectedId.value).toBe('Lonely.md')
+		})
+
+		it('Should stop aiming when Mod goes with another key, such as a shortcut', () => {
+			keyboard.keydown('Meta', { mod: true })
+			keyboard.keydown('ArrowDown', { mod: true })
+			expect(keyboard.keydown('f', { mod: true })).toBe(false)
+			expect(keyboard.aim.value).toBe(null)
+			keyboard.keyup('Meta')
+			expect(keyboard.selectedId.value).toBe('Hub.md')
+		})
+
+		it('Should take over from aiming with Shift, but not the other way round', () => {
+			keyboard.keydown('Shift', { shift: true })
+			keyboard.keydown('Meta', { mod: true, shift: true })
+			expect(keyboard.aim.value.mode).toBe('island')
+			keyboard.keydown('Shift', { mod: true, shift: true })
+			expect(keyboard.aim.value.mode).toBe('island')
 		})
 	})
 

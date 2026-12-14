@@ -1,14 +1,16 @@
 import type { GraphEdge, GraphNode } from 'common/graph/graphTypes'
 import type { GraphLayout } from 'common/graph/layoutGraph'
 import { arrowDirections, nearestInDirection, neighborInDirection, neighborsOf } from 'common/graph/navigateGraph'
+import { isMac } from 'common/platform'
 import { WritableStore } from 'common/stores'
 
 /**
  * Aiming while a modifier key is held: the arrows move `target`, marked with a ring, and letting go
- * of the key moves there. With Shift, the aim stays among `origin` and its neighbors.
+ * of the key moves there. With Shift (`neighbor`), the aim stays among `origin` and its neighbors;
+ * with Mod (`island`), it goes to the nearest node of another island.
  */
 export interface GraphAim {
-	mode: 'neighbor'
+	mode: 'neighbor' | 'island'
 	/** The node aiming started from */
 	origin: string
 	target: string
@@ -17,6 +19,8 @@ export interface GraphAim {
 /** The modifier keys held with a key press */
 export interface GraphKeyModifiers {
 	shift?: boolean
+	/** Cmd on macOS, Ctrl elsewhere */
+	mod?: boolean
 }
 
 /** What keyboard navigation reads from the graph view, and asks of it */
@@ -24,6 +28,8 @@ export interface GraphKeyboardContext {
 	/** The nodes and edges shown, or null until the graph is built */
 	readonly shown: { nodes: GraphNode[], edges: GraphEdge[] }
 	readonly layout: GraphLayout
+	/** Which island each shown node is in */
+	readonly islands: Map<string, number>
 	/** The node under the pointer */
 	readonly hoveredId: string
 	/** The shown node nearest the center of the view */
@@ -39,6 +45,8 @@ export interface GraphKeyboardContext {
  */
 export default class GraphKeyboard {
 	private readonly context: GraphKeyboardContext
+	/** The `key` of the Mod key's own events */
+	private readonly modKeyName: string
 
 	readonly selectedId = new WritableStore<string>(null)
 	/**
@@ -50,8 +58,9 @@ export default class GraphKeyboard {
 	readonly pinnedId = new WritableStore<string>(null)
 	readonly aim = new WritableStore<GraphAim>(null)
 
-	constructor(context: GraphKeyboardContext) {
+	constructor(context: GraphKeyboardContext, modKeyName = isMac ? 'Meta' : 'Control') {
 		this.context = context
+		this.modKeyName = modKeyName
 	}
 
 	/** The highlighted node: the selection while the keyboard is in charge, otherwise the hovered node */
@@ -102,22 +111,33 @@ export default class GraphKeyboard {
 		if (key === 'Escape') return this.escape()
 
 		const start = this.startingNode()
-		if (key === 'Shift') {
+		const aimMode = this.aimModeFor(key)
+		if (aimMode) {
 			// Holding the key isn't a use of it
-			this.startAim(start)
+			this.startAim(aimMode, start)
 			return false
 		}
 		if (arrowDirections[key]) {
 			this.move(start, key, modifiers)
 			return true
 		}
-		// Shift only goes with the arrows
-		if (modifiers.shift) return false
+		// Shift and Mod only go with the arrows; with anything else, e.g. one of the app's shortcuts,
+		// they stop aiming
+		if (modifiers.shift || modifiers.mod) {
+			this.cancelAim()
+			return false
+		}
 		if (key === 'Enter' && start) {
 			this.context.open(start)
 			return true
 		}
 		return false
+	}
+
+	/** Which way of aiming a modifier key starts, or null for any other key */
+	private aimModeFor(key: string): GraphAim['mode'] {
+		if (key === 'Shift') return 'neighbor'
+		return key === this.modKeyName ? 'island' : null
 	}
 
 	/**
@@ -137,12 +157,14 @@ export default class GraphKeyboard {
 		return pinned ? edges.filter(e => pinned.has(e.from) && pinned.has(e.to)) : edges
 	}
 
-	/** Starts aiming from the node you're at */
-	private startAim(start: string) {
-		if (this.aim.value || !start) return
+	/** Starts aiming from the node you're at, or at islands from the one you're in */
+	private startAim(mode: GraphAim['mode'], start: string) {
+		// Mod takes over from aiming with Shift, but not the other way round
+		const aiming = mode === 'island' ? this.aimIn('island') : this.aim.value
+		if (aiming || !start) return
 		this.keyboardActive.set(true)
 		this.selectNode(start)
-		this.aim.set({ mode: 'neighbor', origin: start, target: start })
+		this.aim.set({ mode, origin: start, target: start })
 	}
 
 	/** Moves the selection with an arrow key, or the aim while a modifier is held */
@@ -151,9 +173,13 @@ export default class GraphKeyboard {
 		if (!start) {
 			this.selectNode(this.context.nodeNearestCenter())
 		}
+		else if (modifiers.mod) {
+			if (!this.aimIn('island')) this.selectNode(start)
+			this.aimAtIsland(start, key)
+		}
 		else if (modifiers.shift) {
 			// The highlight stays on the node you aim from
-			if (!this.aim.value) this.selectNode(start)
+			if (!this.aimIn('neighbor')) this.selectNode(start)
 			this.aimAtNeighbor(this.navigableEdges, start, key)
 		}
 		else {
@@ -163,10 +189,19 @@ export default class GraphKeyboard {
 
 	keyup(key: string) {
 		// Letting go of Shift moves to the node aimed at
-		const aim = this.aim.value
-		if (key === 'Shift' && aim?.mode === 'neighbor') {
+		const neighborAim = this.aimIn('neighbor')
+		if (key === 'Shift' && neighborAim) {
 			this.aim.set(null)
-			this.selectNode(aim.target)
+			this.selectNode(neighborAim.target)
+		}
+		// Letting go of Mod moves into the island aimed at, leaving the pinned node's neighbors behind
+		const islandAim = this.aimIn('island')
+		if (key === this.modKeyName && islandAim) {
+			this.aim.set(null)
+			const pinned = this.pinnedNodes
+			if (pinned && !pinned.has(islandAim.target)) this.unpin()
+			this.keyboardActive.set(true)
+			this.selectNode(islandAim.target)
 		}
 	}
 
@@ -206,12 +241,35 @@ export default class GraphKeyboard {
 	 * node you started from and its neighbors
 	 */
 	private aimAtNeighbor(edges: GraphEdge[], start: string, key: string) {
-		const origin = this.aim.value?.origin ?? start
+		const aim = this.aimIn('neighbor')
+		const origin = aim?.origin ?? start
 		const candidates = [origin, ...neighborsOf(edges, origin)]
-		const target = nearestInDirection(candidates, this.context.layout, this.aim.value?.target ?? origin, arrowDirections[key])
+		const target = nearestInDirection(candidates, this.context.layout, aim?.target ?? origin, arrowDirections[key])
 		if (!target) return
 		this.aim.set({ mode: 'neighbor', origin, target })
 		this.context.keepInView(target)
+	}
+
+	/**
+	 * Mod+arrow moves the aim to the nearest node in that direction that isn't in the island aimed at,
+	 * so each press lassoes the next island over, ringing the node you'd land on
+	 */
+	private aimAtIsland(start: string, key: string) {
+		const aim = this.aimIn('island')
+		const from = aim?.target ?? start
+		const { shown, islands, layout } = this.context
+		const island = islands.get(from)
+		const others = shown.nodes.map(n => n.id).filter(id => islands.get(id) !== island)
+		const target = nearestInDirection(others, layout, from, arrowDirections[key])
+		if (!target) return
+		this.aim.set({ mode: 'island', origin: aim?.origin ?? start, target })
+		this.context.keepInView(target)
+	}
+
+	/** The aim, if it's of the given mode */
+	private aimIn(mode: GraphAim['mode']) {
+		const aim = this.aim.value
+		return aim?.mode === mode ? aim : null
 	}
 
 	private clearSelection() {

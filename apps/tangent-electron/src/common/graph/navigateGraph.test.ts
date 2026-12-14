@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { getDocumentationGraph, makeGraph } from './graphTestData'
 import { type GraphLayout, layoutGraph } from './layoutGraph'
-import { arrowDirections, nearestInDirection, neighborInDirection, neighborsOf } from './navigateGraph'
+import { arrowDirections, findIslands, nearestInDirection, neighborInDirection, neighborsOf } from './navigateGraph'
 
 // Center at the origin, with neighbors in each direction and one unlinked node close by on the right
 const graph = makeGraph(
@@ -49,6 +49,22 @@ describe('neighborInDirection', () => {
 	it('Should stay put when no neighbor lies in that direction', () => {
 		expect(move('Left.md', 'ArrowLeft')).toBeNull()
 		expect(move('Unlinked.md', 'ArrowUp')).toBeNull()
+	})
+})
+
+describe('findIslands', () => {
+	it('Should put linked nodes in one island and each unlinked node in its own', () => {
+		const islands = findIslands(graph.nodes.map(n => n.id), graph.edges)
+		const center = islands.get('Center.md')
+		for (const id of ['Up.md', 'Down.md', 'Left.md', 'FarRight.md', 'NearRight.md']) {
+			expect(islands.get(id)).toBe(center)
+		}
+		expect(islands.get('Unlinked.md')).not.toBe(center)
+	})
+
+	it('Should ignore links to nodes that aren\'t given, e.g. filtered out', () => {
+		const islands = findIslands(['Up.md', 'Down.md'], graph.edges)
+		expect(islands.get('Up.md')).not.toBe(islands.get('Down.md'))
 	})
 })
 
