@@ -150,6 +150,11 @@ function createAllCommands(workspace: Workspace) {
 			toggle: true,
 			shortcut: 'Mod+G'
 		}),
+		setGraphFocusLevel: new SetFocusLevelCommand(workspace, {
+			targetFocusLevel: FocusLevel.Graph,
+			toggle: true,
+			shortcut: 'Mod+Shift+G'
+		}),
 		setThreadFocusLevel: new SetFocusLevelCommand(workspace, {
 			targetFocusLevel: FocusLevel.Thread
 		}),

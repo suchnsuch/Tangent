@@ -174,6 +174,11 @@ function onWindowKeydown(event: KeyboardEvent) {
 				event.preventDefault()
 				return
 			}
+			else if (fl === FocusLevel.Graph) {
+				workspace.commands.setMapFocusLevel.execute()
+				event.preventDefault()
+				return
+			}
 			else if (fl > FocusLevel.Thread) {
 				workspace.commands.setThreadFocusLevel.execute()
 				event.preventDefault()
@@ -362,6 +367,16 @@ function onViewContextMenu(event: MouseEvent) {
 		<span class="buttonGroup"
 			oncontextmenu={onViewContextMenu}
 		>
+			<button class="subtle"
+				use:command={{
+					command: workspace.commands.setGraphFocusLevel,
+					context: {
+						toggle: false
+					},
+					labelAsTooltip: true
+				}}
+			><FocusLevelIcon focusLevel={FocusLevel.Graph}/></button>
+
 			<button class="subtle"
 				use:command={{
 					command: workspace.commands.setMapFocusLevel,

@@ -9,6 +9,7 @@ import type { SettingDefinition } from 'common/settings/Setting'
 export const filename = 'tangent.json'
 
 export enum FocusLevel {
+	Graph = -2,
 	Map = -1,
 
 	Thread = 0,
@@ -19,7 +20,7 @@ export enum FocusLevel {
 	Line = 4,
 	Sentence = 5,
 
-	Lowest = Map,
+	Lowest = Graph,
 	Highest = Sentence
 }
 
@@ -47,6 +48,13 @@ export namespace FocusLevel {
 		for (let i = from; i <= to; i++) {
 			yield i as FocusLevel
 		}
+	}
+
+	/**
+	 * The focus level reached by zooming `steps` levels in (positive) or out (negative), clamped to the valid range
+	 */
+	export function zoomFocusLevel(level: FocusLevel, steps: number): FocusLevel {
+		return Math.min(FocusLevel.Highest, Math.max(FocusLevel.Lowest, level + steps))
 	}
 
 	export const allFocusLevels = [...iterFocusLevels()]

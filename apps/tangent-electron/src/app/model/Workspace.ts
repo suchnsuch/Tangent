@@ -742,7 +742,7 @@ export default class Workspace extends EventDispatcher {
 			})
 		}
 
-		if (tangent.focusLevel.value === FocusLevel.Map) {
+		if (tangent.focusLevel.value <= FocusLevel.Map) {
 			this.commands.setThreadFocusLevel.execute({})
 		}
 

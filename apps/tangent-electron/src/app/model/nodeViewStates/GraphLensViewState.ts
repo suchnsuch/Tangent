@@ -1,0 +1,47 @@
+import { derived, type Readable } from 'svelte/store'
+
+import { selectDetailsPane } from 'app/utils/selection'
+import GraphLensView from 'app/views/node-views/GraphLensView.svelte'
+import { noteIdsInSet } from 'common/graph/noteIdsInSet'
+import { type default as GraphLensSettings, graphZoomDefinition } from 'common/settings/GraphLensSettings'
+import ZoomSetting from 'common/settings/ZoomSetting'
+import { WritableStore } from 'common/stores'
+import GraphViewState from '../GraphViewState'
+import type { SetLensViewState } from './LensViewState'
+import type { SetViewState } from './SetViewState'
+
+export default class GraphLensViewState implements SetLensViewState {
+	readonly parent: SetViewState
+	readonly settings: GraphLensSettings
+
+	/** The graph ids of the notes in the set */
+	readonly notes: Readable<Set<string>>
+	readonly graph: GraphViewState
+
+	constructor(parent: SetViewState, settings: GraphLensSettings) {
+		this.parent = parent
+		this.settings = settings
+
+		const workspace = parent.context.workspace
+		this.notes = derived(parent.nodes, nodes => noteIdsInSet(workspace.directoryStore.files.path, nodes))
+
+		this.graph = new GraphViewState(workspace.viewState.graphLayout, {
+			zoom: new ZoomSetting(graphZoomDefinition),
+			pan: new WritableStore(null),
+			notes: this.notes
+		})
+	}
+
+	get viewComponent() { return GraphLensView }
+
+	focus(element: HTMLElement): boolean {
+		if (this.parent.details?.value?.open && selectDetailsPane(element)) return true
+
+		const view = element?.querySelector('.GraphView')
+		if (view instanceof HTMLElement) {
+			view.focus()
+			return true
+		}
+		return false
+	}
+}

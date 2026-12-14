@@ -156,11 +156,12 @@ function onWheel(event: WheelEvent) {
 	if (event.defaultPrevented) return
 	const zoomMode = $mapZoomScrollMode
 	if (zoomMode === 'scroll-to-zoom' || event.ctrlKey) {
-		// We want scrolling to zoom the map unless we're zoomed all the way in
-		// and are trying to zoom in more.
+		// We want scrolling to zoom the map unless we're zoomed all the way in or out
+		// and are trying to zoom further, which changes the focus level instead.
 		// We also don't want to start zooming immediately when coming in from focus
 		// or changing focus when coming out of zooming.
-		const atLimit = event.deltaY < 0 && $zoom === 1
+		const change = event.deltaY
+		const atLimit = (change < 0 && $zoom >= zoom.range.max) || (change > 0 && $zoom <= zoom.range.min)
 		if (zoomGesture.next(atLimit && zoomMode !== 'scroll-to-zoom') === 'zoom') {
 			// Take into account where the mouse is when zooming so that we can
 			// scroll to/from the mouse position

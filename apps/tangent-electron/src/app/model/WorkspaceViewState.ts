@@ -1,7 +1,7 @@
 import type { TreeNode } from 'common/trees'
 import type Workspace from "./Workspace";
 
-import { WritableStore, ObjectStore } from 'common/stores'
+import { WritableStore, ObjectStore, CachingStore, type ReadableStore } from 'common/stores'
 import SidebarState from "common/SidebarState";
 import DirectoryView from "./directoryView";
 import Tangent from "./Tangent";
@@ -9,6 +9,8 @@ import ModalState from "./ModalState";
 import SystemMenu from './SystemMenu';
 import { FocusLevel } from 'common/dataTypes/TangentInfo';
 import GraphLayoutState from './GraphLayoutState'
+import type GraphViewState from './GraphViewState'
+import workspaceGraph from './workspaceGraph'
 
 export default class WorkspaceViewState extends ObjectStore {
 	
@@ -20,6 +22,8 @@ export default class WorkspaceViewState extends ObjectStore {
 
 	readonly tangent: Tangent
 	readonly graphLayout: GraphLayoutState
+	/** The graph the Graph focus level shows, the workspace folder's Graph lens, or null until it's first shown */
+	readonly graph: ReadableStore<GraphViewState>
 
 	// The focus level turned to by default when focus is toggled
 	readonly targetFocusModeLevel: WritableStore<FocusLevel>
@@ -52,6 +56,7 @@ export default class WorkspaceViewState extends ObjectStore {
 		
 		this.tangent = new Tangent(this, workspace.client.clientName)
 		this.graphLayout = new GraphLayoutState(workspace, this.hasGraphLayout)
+		this.graph = new CachingStore(workspaceGraph(workspace, this.tangent))
 
 		this.targetFocusModeLevel = new WritableStore(FocusLevel.Typewriter)
 		this.focusing = new WritableStore(false)

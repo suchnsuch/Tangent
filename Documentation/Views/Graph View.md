@@ -1,0 +1,32 @@
+The Graph View shows how all of the notes in your workspace connect to one another.
+
+Where the [[Map View]] shows the path you took, the Graph View shows the whole workspace: every note, every [[Tags|tag]], and every [[Wiki Links|link]] to a note that doesn't exist yet. Notes that link to each other are drawn close together, so clusters of related notes become visible.
+
+You can open the Graph View by zooming out from the [[Map View]], by clicking the graph button next to the Map View button, or with `Cmd/Ctrl+Shift+G`. Zooming back in, or pressing `Escape`, takes you back.
+
+The Graph View is the [[Graph Lens]] of your whole workspace, shown filling the window. To see only the notes in one folder, [[Queries|query]], or tag, give that set a Graph Lens instead. It opens as a panel in the [[Thread View]] and shows each note at the same place as the Graph View does.
+
+# Reading the Graph
+Each note is a dot. The more notes a note links to or is linked from, the larger its dot. Tags are drawn in the accent color, and links to notes that don't exist yet are drawn as hollow circles.
+
+Links are lines between notes. Embeds are dashed, and links to tags are drawn in the accent color.
+
+Notes that aren't connected to anything are placed in rings around the outside of the graph.
+
+# A Graph That Stays Put
+Your graph keeps its shape. Notes stay where they are each time you open the Graph View, so over time you get to know where things live.
+
+When your notes change, the graph grows without rearranging itself. New notes appear near the notes they link to and removed notes disappear, but no note that is already in the graph moves. This happens while the Graph View is open, and when you open it again after making changes elsewhere.
+
+Renaming or moving a note keeps its place in the graph.
+
+The layout is saved in your workspace's `.tangent` folder. If it is ever lost, Tangent lays the graph out afresh and lets you know that notes may be in new positions.
+
+# Moving Around
+You can pan the graph by scrolling or by dragging its background, and zoom by pinching or holding `Cmd/Ctrl` while scrolling. Note names appear once you zoom in far enough.
+
+Hover over a note to see its name.
+
+Click a note to open it in the [[Thread View]]. Clicking a hollow circle opens that note as a virtual note, just like following a link to a note that doesn't exist yet: the note is only created once you type in it.
+
+Your zoom and position are not saved: after a restart, the Graph View opens with all of its notes in view.
