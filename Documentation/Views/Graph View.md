@@ -41,13 +41,14 @@ To get to another group of connected notes, or a note without connections, hold 
 
 # Filters and Groups
 The filter button next to the search button opens the Graph Filters, where you can narrow down what the graph shows:
+* **Search** finds notes whose name contains the text you type, best matches first: a name that starts with it before one that only contains it. Include a `/` to search folders too, for example `Views/`. Matching notes stay bright while the rest of the graph fades back, and as you type, the graph goes to the first match, zooming to show it with the notes it connects to. Press `Enter` to go to the next match and `Shift+Enter` to go back. Empty the search to see the whole graph again. Press `Cmd/Ctrl+F` in the graph to jump straight to the search field, and press it again, or `Escape`, to close the Graph Filters.
 * **Scope** limits the graph to the notes found by a [[Query Syntax|query]], such as `Notes in [[Projects]]` or `Notes with #work`. Tags and missing notes linked from those notes are shown too.
 * **Tags** and **Unresolved links** show or hide tags and links to notes that don't exist yet.
 * **Orphans** shows, hides, or shows only the notes that have no connections to anything else in the current graph.
 
-Filters never move notes around; a filtered graph shows its notes in the same places as the full graph. While a scope or one of the filters is hiding notes, a dot on the filter button reminds you, even with the Graph Filters closed.
+Filters never move notes around; a filtered graph shows its notes in the same places as the full graph. While a search, a scope, or one of the filters is hiding or fading notes, a dot on the filter button reminds you, even with the Graph Filters closed.
 
-The filters and groups are saved with the workspace and shared by every window. Your zoom and position are not: after a restart, the Graph View opens with all of its notes in view.
+The filters and groups are saved with the workspace and shared by every window. Your zoom, position, and search are not: after a restart, the Graph View opens with all of its notes in view.
 
 Groups color the notes that match a query. Add a group, write a query, and pick a color. A note takes the color of the first group it matches. If a group's query can't be run, for example because it isn't finished yet, the reason appears under it and the group colors nothing.
 

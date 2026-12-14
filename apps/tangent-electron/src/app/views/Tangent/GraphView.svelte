@@ -1,9 +1,10 @@
 <script lang="ts">
-import { getContext, onMount } from 'svelte'
+import { getContext, onMount, untrack } from 'svelte'
 
 import type { Workspace } from 'app/model'
 import { CommandAction as command } from 'app/model/commands'
 import { createCommandHandler } from 'app/model/commands/Command'
+import type { GraphCommandContext } from 'app/model/commands/GraphCommand'
 import GraphKeyboard from 'app/model/GraphKeyboard'
 import type GraphViewState from 'app/model/GraphViewState'
 import { appendContextTemplate } from 'app/model/menus'
@@ -12,10 +13,10 @@ import { isModKey } from 'app/utils/events'
 import ZoomGesture from 'app/utils/ZoomGesture'
 import type { Point } from 'common/geometry'
 import { GraphDiff } from 'common/graph/diffGraph'
-import { assignGroupColors, filterGraph, type GraphFilter, notesInScope } from 'common/graph/filterGraph'
+import { assignGroupColors, filterGraph, type GraphFilter, notesInScope, searchGraph } from 'common/graph/filterGraph'
 import { edgeKey, type GraphEdge, type GraphNode } from 'common/graph/graphTypes'
 import type { Circle } from 'common/graph/islandOutline'
-import { findIslands } from 'common/graph/navigateGraph'
+import { findIslands, neighborsOf } from 'common/graph/navigateGraph'
 import { centerPoints, fitPoints, keepInView, nearestNode, zoomAround } from 'common/graph/viewport'
 import type { ConnectionInfo } from 'common/indexing/indexTypes'
 import { getLinkContexts } from 'common/indexing/structureUtils'
@@ -58,11 +59,14 @@ const arrowId = $props.id()
 
 // The graph's own commands only get their shortcuts here, as the workspace handles ungrouped ones
 const commandHandler = createCommandHandler([
-	workspace.commands.updateGraph
-])
+	workspace.commands.updateGraph,
+	workspace.commands.searchGraph
+], {
+	buildContext: (context: GraphCommandContext) => { context.graph = graphState }
+})
 
 // svelte-ignore state_referenced_locally
-const { layoutState, options, scopeIds, groups } = graphState
+const { layoutState, options, scopeIds, groups, searchPosition, filtersOpen } = graphState
 const { graph, layout, stale, recentChange } = layoutState
 const {
 	zoom,
@@ -70,6 +74,7 @@ const {
 	showTags,
 	showUnresolved,
 	orphans,
+	search,
 	scope,
 	groups: groupDefinitions,
 	notes
@@ -92,6 +97,10 @@ const linkDetailsDelay = 500
 // How far below the pointer a link's context is shown
 const linkDetailsOffset = 20
 
+// Going to a search match zooms in no further than this, so a note with few neighbors isn't shown huge
+const matchZoomLimit = 3
+// Wait for typing in the search field to pause before going to the first match
+const searchDelay = 250
 // How close to the edge of the view a keyboard selection may get before the view pans to it
 const selectionMargin = 80
 
@@ -122,6 +131,9 @@ let filter: GraphFilter = $derived({
 	scope: notesInScope($notes, $scope.trim() && $scopeIds ? $scopeIds : null) ?? undefined
 })
 let filtered = $derived($graph ? filterGraph($graph, filter) : null)
+// Searching finds nodes rather than hiding the rest: matches stay bright while everything else dims
+let searchMatches = $derived(filtered ? searchGraph(filtered.nodes, $search) : [])
+let searchMatchSet = $derived(new Set(searchMatches))
 let groupColors = $derived(filtered ? assignGroupColors(filtered.nodes, $groups) : new Map<string, string>())
 // Notes placed again as they got their first link are highlighted as if they were new
 let addedNodes = $derived(new Set([...$recentChange?.diff.addedNodes.map(n => n.id) ?? [], ...$recentChange?.placedAgain ?? []]))
@@ -180,6 +192,42 @@ $effect(() => {
 	return () => shown.stopQueries()
 })
 
+// Closing a pane's Graph Filters goes back to the graph, as the settings they opened from go away
+// too. If they closed because something else was clicked, focus stays there.
+$effect(() => {
+	if (!pane || !$filtersOpen) return
+	return () => {
+		const focused = document.activeElement
+		if (focused === document.body || focused?.closest('.GraphControls')) view?.focus()
+	}
+})
+
+// Search as you type: once typing pauses, go to the first match. Emptying the search lets go of
+// the match you were at, so the whole graph comes back.
+let searchWasActive = false
+$effect(() => {
+	const text = $search.trim()
+	if (!text) {
+		if (searchWasActive) keyboard.clearSelection()
+		searchWasActive = false
+		return
+	}
+	searchWasActive = true
+	const timeout = setTimeout(() => untrack(() => {
+		// Only once the matches for this text are known, and when they don't already include the selection
+		if (searchMatches.length && !searchMatchSet.has($selectedId)) goToMatch(1)
+	}), searchDelay)
+	return () => clearTimeout(timeout)
+})
+
+// Enter and Shift+Enter in the search field step through the matches
+$effect(() => graphState.onSearchStep(goToMatch))
+
+// Tell the search field which match you're at, e.g. "2 of 7"
+$effect(() => {
+	searchPosition.set({ index: searchMatches.indexOf($selectedId), count: searchMatches.length })
+})
+
 // Fit the graph to the view whenever there's no pan, as on first use
 $effect(() => {
 	if ($pan === null && filtered && $layout?.size && view) fitToView()
@@ -195,19 +243,36 @@ function fitToView() {
 	fitView(filtered.nodes.map(n => $layout.get(n.id)).filter(p => p))
 }
 
-/** Zooms and pans so that some points fill the view */
-function fitView(points: Point[]) {
+/** Zooms and pans so that some points fill the view, zooming in no further than `maxZoom` */
+function fitView(points: Point[], maxZoom = Infinity) {
+	// No points have no bounds, e.g. a search match added since the layout was last updated
 	if (!view || !points.length) return
 	const rect = view.getBoundingClientRect()
-	zoom.set(fitPoints(points, rect, fitMargin).zoom)
+	zoom.set(fitPoints(points, rect, fitMargin, maxZoom).zoom)
 	// The zoom setting keeps to its range, so center at the zoom it took
 	appliedZoom = zoom.value
 	pan.set(centerPoints(points, rect, appliedZoom))
 }
 
-/** Whether a node fades back: while something is highlighted, all the rest do */
+/**
+ * Selects the next or previous search match, and zooms in or out so it and its neighbors fit in
+ * view. From no match, the first step goes to the first or last one.
+ */
+function goToMatch(direction: 1 | -1) {
+	if (!searchMatches.length || !view) return
+	const index = searchMatches.indexOf($selectedId)
+	const next = index < 0
+		? searchMatches[direction === 1 ? 0 : searchMatches.length - 1]
+		: searchMatches[(index + direction + searchMatches.length) % searchMatches.length]
+	keyboard.select(next)
+	const around = [next, ...neighborsOf(filtered.edges, next)].map(id => $layout.get(id)).filter(p => p)
+	fitView(around, matchZoomLimit)
+}
+
+/** Whether a node fades back: while something is highlighted or searched for, all the rest do */
 function isDimmed(id: string) {
-	return highlightNodes != null && !highlightNodes.has(id)
+	if (!highlightNodes && !searchMatches.length) return false
+	return !highlightNodes?.has(id) && !searchMatchSet.has(id)
 }
 
 /** Whether a node is pinned, and whether it's where you are or you've moved on to another node */
@@ -354,7 +419,7 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 function onKeydown(event: KeyboardEvent) {
 	// Keys typed into the controls panel are for its inputs
 	if (event.defaultPrevented || event.target !== view) return
-	// A shortcut such as Update Graph's isn't the start of a jump between islands
+	// A shortcut such as Mod+F isn't the start of a jump between islands
 	if (commandHandler(event)) {
 		keyboard.cancelAim()
 		return
@@ -422,7 +487,7 @@ function keepNodeInView(id: string) {
 >
 	{#if filtered && $pan}
 		<div class="container" style:transform={`translate(${$pan.x}px, ${$pan.y}px)`}>
-			<svg class="edges" class:dimmed={highlightNodes != null}>
+			<svg class="edges" class:dimmed={highlightNodes != null || searchMatches.length > 0}>
 				<defs>
 					<!-- Takes the color of the link it ends -->
 					<marker id={arrowId} viewBox="0 0 10 10" refX="10" refY="5"

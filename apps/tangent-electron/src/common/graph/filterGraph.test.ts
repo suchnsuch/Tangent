@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { assignGroupColors, filterGraph, type GraphFilter, type GraphFilterSettings, isGraphFilterActive, notesInScope } from './filterGraph'
+import { assignGroupColors, filterGraph, type GraphFilter, type GraphFilterSettings, isGraphFilterActive, notesInScope, searchGraph } from './filterGraph'
 import { makeGraph } from './graphTestData'
 
 function filter(overrides: Partial<GraphFilter> = {}): GraphFilter {
@@ -110,6 +110,35 @@ describe('notesInScope', () => {
 	})
 })
 
+describe('searchGraph', () => {
+	const nodes = makeGraph(['Beta.md', 'alpha.md', 'Projects/Gamma.md', 'Projects/Deep/Delta.md', 'Solo.md']).nodes
+
+	it('Should match text against names, ignoring case', () => {
+		expect(searchGraph(nodes, 'SOLO')).toEqual(['Solo.md'])
+	})
+
+	it('Should only match paths when the text has a slash, so a folder\'s name doesn\'t match all its notes', () => {
+		// A user's report: "v" went to Backlinks, as it's in the Views folder
+		const notes = makeGraph(['Views/Backlinks.md', 'v0.3.0.md']).nodes
+		expect(searchGraph(notes, 'v')).toEqual(['v0.3.0.md'])
+		expect(searchGraph(nodes, 'PROJECTS/')).toEqual(['Projects/Deep/Delta.md', 'Projects/Gamma.md'])
+	})
+
+	it('Should list the best matches first: exact, then starting with the text, then a word starting with it, then containing it', () => {
+		const notes = makeGraph(['Note Previews.md', 'Preview.md', 'Previews Old.md', 'Apreviewed.md']).nodes
+		expect(searchGraph(notes, 'preview')).toEqual(['Preview.md', 'Previews Old.md', 'Note Previews.md', 'Apreviewed.md'])
+	})
+
+	it('Should list equally good matches in order of name, so stepping through them is predictable', () => {
+		expect(searchGraph(nodes, 'a')).toEqual(['alpha.md', 'Beta.md', 'Projects/Deep/Delta.md', 'Projects/Gamma.md'])
+	})
+
+	it('Should find nothing for empty text', () => {
+		expect(searchGraph(nodes, '')).toEqual([])
+		expect(searchGraph(nodes, '   ')).toEqual([])
+	})
+})
+
 describe('assignGroupColors', () => {
 	const nodes = makeGraph(['Both.md', 'Urgent.md', 'Neither.md']).nodes
 	const groups = [
@@ -129,11 +158,12 @@ describe('assignGroupColors', () => {
 })
 
 describe('isGraphFilterActive', () => {
-	const defaults: GraphFilterSettings = { showTags: true, showUnresolved: true, orphans: 'show', scope: '' }
+	const defaults: GraphFilterSettings = { showTags: true, showUnresolved: true, orphans: 'show', scope: '', search: '' }
 
-	it('Should be inactive with the defaults, including a scope of only spaces', () => {
+	it('Should be inactive with the defaults, including a scope or search of only spaces', () => {
 		expect(isGraphFilterActive(defaults)).toBe(false)
 		expect(isGraphFilterActive({ ...defaults, scope: '  ' })).toBe(false)
+		expect(isGraphFilterActive({ ...defaults, search: '  ' })).toBe(false)
 	})
 
 	it('Should be active when anything is hidden', () => {
@@ -142,5 +172,9 @@ describe('isGraphFilterActive', () => {
 		expect(isGraphFilterActive({ ...defaults, orphans: 'hide' })).toBe(true)
 		expect(isGraphFilterActive({ ...defaults, orphans: 'only' })).toBe(true)
 		expect(isGraphFilterActive({ ...defaults, scope: 'Notes with #work' })).toBe(true)
+	})
+
+	it('Should be active while a search fades the rest of the graph', () => {
+		expect(isGraphFilterActive({ ...defaults, search: 'Getting' })).toBe(true)
 	})
 })

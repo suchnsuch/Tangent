@@ -236,6 +236,17 @@ export default class GraphKeyboard {
 		this.keyboardActive.set(false)
 	}
 
+	/** Selects a node, e.g. a search match, and gives it the highlight. The caller brings it into view. */
+	select(id: string) {
+		this.keyboardActive.set(true)
+		this.selectedId.set(id)
+	}
+
+	clearSelection() {
+		this.selectedId.set(null)
+		this.keyboardActive.set(false)
+	}
+
 	/**
 	 * Shift+arrow moves the aim from wherever it is to the nearest node in that direction, among the
 	 * node you started from and its neighbors
@@ -270,11 +281,6 @@ export default class GraphKeyboard {
 	private aimIn(mode: GraphAim['mode']) {
 		const aim = this.aim.value
 		return aim?.mode === mode ? aim : null
-	}
-
-	private clearSelection() {
-		this.selectedId.set(null)
-		this.keyboardActive.set(false)
 	}
 
 	private selectNode(id: string) {

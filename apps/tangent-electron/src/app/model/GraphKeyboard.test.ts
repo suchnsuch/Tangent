@@ -242,6 +242,23 @@ describe('GraphKeyboard', () => {
 		})
 	})
 
+	describe('Search', () => {
+		it('Should give a selected search match the highlight, even over the hovered node', () => {
+			view.hoveredId = 'Down.md'
+			keyboard.select('Far.md')
+			expect(keyboard.focusId).toBe('Far.md')
+			keyboard.keydown('ArrowLeft')
+			expect(keyboard.selectedId.value).toBe('Right.md')
+		})
+
+		it('Should let go of the selection when the search is emptied', () => {
+			keyboard.select('Far.md')
+			keyboard.clearSelection()
+			expect(keyboard.selectedId.value).toBe(null)
+			expect(keyboard.keyboardActive.value).toBe(false)
+		})
+	})
+
 	describe('Pinning', () => {
 		it('Should pin a node and select it, so the arrows start there', () => {
 			keyboard.togglePin('Hub.md')

@@ -21,6 +21,42 @@ export interface GraphGroup {
 	color: string
 }
 
+/** How well a node matches search text: lower is better, and null is no match */
+function searchRank(node: GraphNode, search: string, wordStart: RegExp, byPath: boolean): number {
+	const name = node.name.toLowerCase()
+	if (name === search) return 0
+	if (name.startsWith(search)) return 1
+	if (wordStart.test(name)) return 2
+	if (name.includes(search)) return 3
+	if (byPath && node.id.toLowerCase().includes(search)) return 4
+	return null
+}
+
+/**
+ * The nodes matching some text, ignoring case, best first: an exact name, then names starting with
+ * the text, then names with a word starting with it, then names containing it, each in order of name.
+ * Only names are searched unless the text has a `/`, when paths are too, so that a folder can be found
+ * without one letter matching every note in a folder that happens to contain it.
+ * Searching finds nodes rather than filtering them, so the rest of the graph stays in view around them.
+ * @returns Node ids, or none when the text is empty
+ */
+export function searchGraph(nodes: GraphNode[], text: string): string[] {
+	const search = text?.trim().toLowerCase()
+	if (!search) return []
+	const byPath = search.includes('/')
+	const wordStart = new RegExp('[^\\p{L}\\p{N}]' + search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'u')
+
+	return nodes
+		.map(node => ({ node, rank: searchRank(node, search, wordStart, byPath) }))
+		.filter(match => match.rank !== null)
+		.sort((a, b) => a.rank - b.rank || compareNames(a.node, b.node))
+		.map(match => match.node.id)
+}
+
+function compareNames(a: GraphNode, b: GraphNode) {
+	return a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)
+}
+
 /**
  * Applies a filter to a graph. Orphan status and degree are relative to what the filter shows.
  */
@@ -79,12 +115,13 @@ function neighborSets(edges: GraphEdge[]): Map<string, Set<string>> {
 	return neighbors
 }
 
-/** The filter as the user sets it, with the scope as its query */
+/** The filter as the user sets it, with the scope as its query, and the search */
 export interface GraphFilterSettings {
 	showTags: boolean
 	showUnresolved: boolean
 	orphans: OrphanMode
 	scope: string
+	search: string
 }
 
 /** Whether the settings hide or fade any notes, so the controls can show they're in effect */
@@ -93,6 +130,7 @@ export function isGraphFilterActive(settings: GraphFilterSettings): boolean {
 		|| !settings.showUnresolved
 		|| settings.orphans !== 'show'
 		|| settings.scope.trim() !== ''
+		|| settings.search.trim() !== ''
 }
 
 /**

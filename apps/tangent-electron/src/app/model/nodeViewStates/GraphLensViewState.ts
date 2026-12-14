@@ -30,12 +30,18 @@ export default class GraphLensViewState implements SetLensViewState {
 		this.graph = new GraphViewState(workspace, workspace.viewState.graphLayout, {
 			zoom: new ZoomSetting(graphZoomDefinition),
 			pan: new WritableStore(null),
+			search: new WritableStore(''),
 			showTags,
 			showUnresolved,
 			orphans,
 			scope,
 			groups,
 			notes: this.notes
+		})
+
+		// The Graph Filters open from the pane's settings, so Search Graph needs those shown
+		this.graph.filtersOpen.subscribe(open => {
+			if (open) parent.showSettings?.set(true)
 		})
 	}
 

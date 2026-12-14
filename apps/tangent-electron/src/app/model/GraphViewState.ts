@@ -21,6 +21,7 @@ export interface GraphViewOptions {
 	zoom: ZoomSetting
 	/** The screen offset of the layout's origin, or null to fit the graph to the view */
 	pan: WritableStore<Point>
+	search: WritableStore<string>
 	showTags: WritableStore<boolean>
 	showUnresolved: WritableStore<boolean>
 	orphans: WritableStore<OrphanMode>
@@ -60,6 +61,10 @@ export default class GraphViewState {
 	readonly groups = new WritableStore<GraphGroup[]>([])
 	/** Why each group's query couldn't be used, by the group's index, or null where it could */
 	readonly groupErrors = new WritableStore<string[]>([])
+	/** Whether the Graph Filters panel is open, so that Search Graph can open and close it */
+	readonly filtersOpen = new WritableStore(false)
+	/** Which search match is selected, from 0, or -1 for none, and how many there are */
+	readonly searchPosition = new WritableStore<{ index: number, count: number }>(null)
 
 	/** The scope and group queries to keep resolved, while the graph is shown */
 	private queries: GraphQueries = null
@@ -67,6 +72,7 @@ export default class GraphViewState {
 	private queryTimeout: ReturnType<typeof setTimeout> = null
 	private queriesResolved = false
 	private readonly unsubscribes: (() => void)[]
+	private searchStepper: (direction: 1 | -1) => void = null
 
 	constructor(workspace: Workspace, layoutState: GraphLayoutState, options: GraphViewOptions) {
 		this.workspace = workspace
@@ -153,6 +159,22 @@ export default class GraphViewState {
 		const root = this.workspace.directoryStore.files.path
 		return {
 			ids: new Set((result.items ?? []).map(item => pathToGraphId(root, item.path)).filter(id => id))
+		}
+	}
+
+	/** Goes to the next (1) or previous (-1) search match in the shown graph, e.g. on Enter in the search field */
+	stepSearch(direction: 1 | -1) {
+		this.searchStepper?.(direction)
+	}
+
+	/**
+	 * Lets the shown graph handle `stepSearch()`
+	 * @returns A function that stops it
+	 */
+	onSearchStep(stepper: (direction: 1 | -1) => void) {
+		this.searchStepper = stepper
+		return () => {
+			if (this.searchStepper === stepper) this.searchStepper = null
 		}
 	}
 }

@@ -18,6 +18,7 @@ describe('GraphViewState', () => {
 		return new GraphViewState(fake.workspace, layoutState, {
 			zoom: new ZoomSetting(graphZoomDefinition),
 			pan: new WritableStore<Point>({ x: 10, y: 20 }),
+			search: new WritableStore(''),
 			showTags: new WritableStore(true),
 			showUnresolved: new WritableStore(true),
 			orphans: new WritableStore<OrphanMode>('show'),
@@ -31,6 +32,16 @@ describe('GraphViewState', () => {
 		fake = makeWorkspace([note('A', ['B']), note('B'), note('C', ['A'])])
 		layoutState = new GraphLayoutState(fake.workspace, fake.hasSavedLayout)
 		state = makeState()
+	})
+
+	it('Should pass search steps to the shown graph, and drop them once it\'s gone', () => {
+		const steps: number[] = []
+		const stop = state.onSearchStep(direction => steps.push(direction))
+		state.stepSearch(1)
+		state.stepSearch(-1)
+		stop()
+		state.stepSearch(1)
+		expect(steps).toEqual([1, -1])
 	})
 
 	describe('Queries', () => {

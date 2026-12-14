@@ -10,6 +10,7 @@ import SystemMenu from './SystemMenu';
 import { FocusLevel } from 'common/dataTypes/TangentInfo';
 import GraphLayoutState from './GraphLayoutState'
 import type GraphViewState from './GraphViewState'
+import graphInUse from './graphInUse'
 import workspaceGraph from './workspaceGraph'
 
 export default class WorkspaceViewState extends ObjectStore {
@@ -24,6 +25,8 @@ export default class WorkspaceViewState extends ObjectStore {
 	readonly graphLayout: GraphLayoutState
 	/** The graph the Graph focus level shows, the workspace folder's Graph lens, or null until it's first shown */
 	readonly graph: ReadableStore<GraphViewState>
+	/** The graph that graph commands act on, full-screen or a lens, or null */
+	readonly graphInUse: ReadableStore<GraphViewState>
 
 	// The focus level turned to by default when focus is toggled
 	readonly targetFocusModeLevel: WritableStore<FocusLevel>
@@ -57,6 +60,8 @@ export default class WorkspaceViewState extends ObjectStore {
 		this.tangent = new Tangent(this, workspace.client.clientName)
 		this.graphLayout = new GraphLayoutState(workspace, this.hasGraphLayout)
 		this.graph = new CachingStore(workspaceGraph(workspace, this.tangent))
+		this.graphInUse = new CachingStore(
+			graphInUse(this.tangent.focusLevel, this.graph, this.tangent.currentThreadState))
 
 		this.targetFocusModeLevel = new WritableStore(FocusLevel.Typewriter)
 		this.focusing = new WritableStore(false)
