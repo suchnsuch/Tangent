@@ -17,6 +17,13 @@ const log = Logger.get('graph')
 const CHANGE_HIGHLIGHT_DURATION = 3000
 /** How long a burst of index changes must settle before the graph is refreshed, in milliseconds */
 const REFRESH_DELAY = 500
+/** How long nodes take to move to their places after reorganizing, in milliseconds */
+const REORGANIZE_DURATION = 1000
+
+/** Resolves once the view has had the chance to repaint */
+function nextPaint() {
+	return new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+}
 
 /** What an update changed, for highlighting */
 export interface GraphChange {
@@ -39,6 +46,10 @@ export default class GraphLayoutState {
 	readonly stale = new WritableStore<GraphDiff>(null)
 	/** What the last update changed, while its highlight plays */
 	readonly recentChange = new WritableStore<GraphChange>(null)
+	/** True while nodes move to the places a reorganize gave them */
+	readonly reorganizing = new WritableStore(false)
+	/** True while a reorganize computes its fresh layout, which takes a moment */
+	readonly organizing = new WritableStore(false)
 
 	private saved: SavedGraphLayout = null
 	/** The text `saved` was last read from or saved as */
@@ -47,6 +58,7 @@ export default class GraphLayoutState {
 	private pendingRenames: { from: string, to: string }[] = []
 	private reportReset = false
 	private changeTimeout: ReturnType<typeof setTimeout> = null
+	private reorganizeTimeout: ReturnType<typeof setTimeout> = null
 
 	private shownCount = 0
 	private stopFollowing: () => void = null
@@ -141,6 +153,32 @@ export default class GraphLayoutState {
 			this.recentChange.set(null)
 			this.changeTimeout = null
 		}, CHANGE_HIGHLIGHT_DURATION)
+	}
+
+	/**
+	 * Replaces the saved layout with a fresh one, discarding every node's position
+	 */
+	async reorganize() {
+		this.organizing.set(true)
+		let graph: Graph
+		let layout: GraphLayout
+		try {
+			// The fresh layout blocks for a moment, so let the view show that it's working first
+			await nextPaint()
+			graph = buildGraph(this.workspace.directoryStore.files)
+			layout = layoutGraph(graph)
+		}
+		finally {
+			this.organizing.set(false)
+		}
+		this.reorganizing.set(true)
+		this.applyLayout(graph, layout)
+
+		if (this.reorganizeTimeout) clearTimeout(this.reorganizeTimeout)
+		this.reorganizeTimeout = setTimeout(() => {
+			this.reorganizing.set(false)
+			this.reorganizeTimeout = null
+		}, REORGANIZE_DURATION)
 	}
 
 	/** Gets the latest saved layout, as other windows of the workspace save to the same file */

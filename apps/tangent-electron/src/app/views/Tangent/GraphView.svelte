@@ -64,6 +64,7 @@ const arrowId = $props.id()
 const commandHandler = createCommandHandler([
 	workspace.commands.updateGraph,
 	workspace.commands.fitGraph,
+	workspace.commands.reorganizeGraph,
 	workspace.commands.searchGraph
 ], {
 	buildContext: (context: GraphCommandContext) => { context.graph = graphState }
@@ -71,7 +72,7 @@ const commandHandler = createCommandHandler([
 
 // svelte-ignore state_referenced_locally
 const { layoutState, options, scopeIds, groups, searchPosition, filtersOpen } = graphState
-const { graph, layout, stale, recentChange } = layoutState
+const { graph, layout, stale, recentChange, reorganizing } = layoutState
 const {
 	zoom,
 	pan,
@@ -512,6 +513,7 @@ function keepNodeInView(id: string) {
 	bind:clientWidth={viewWidth}
 	class="GraphView"
 	class:showLabels
+	class:reorganizing={$reorganizing}
 	style:--linkThickness={$graphLinkThickness + 'px'}
 	tabindex="0"
 	onwheel={onWheel}
@@ -640,6 +642,17 @@ function keepNodeInView(id: string) {
 	&.showLabels {
 		--labelOpacity: .8;
 	}
+
+	// After reorganizing, nodes glide to their new places. Links can't animate between
+	// positions, so they fade out until the nodes arrive.
+	&.reorganizing {
+		:global(.GraphNodeView) {
+			transition: transform 1s ease-in-out;
+		}
+		.edges {
+			opacity: 0;
+		}
+	}
 }
 
 .container {
@@ -660,6 +673,8 @@ function keepNodeInView(id: string) {
 }
 
 .edges {
+	transition: opacity .3s;
+
 	// Links dim by fading their color; see GraphEdgeView
 	&.dimmed {
 		--strength: 20%;

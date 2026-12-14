@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { buildGraph } from 'common/graph/buildGraph'
+import { layoutGraph } from 'common/graph/layoutGraph'
 import { parseSavedLayout } from 'common/graph/savedGraphLayout'
+import { WritableStore } from 'common/stores'
 import GraphLayoutState from './GraphLayoutState'
 import { type FakeWorkspace, makeWorkspace, note, root } from './graphTestWorkspace'
 
@@ -79,6 +82,29 @@ describe('GraphLayoutState', () => {
 		expect(state.layout.value.get('Renamed.md')).toEqual(position)
 		expect(state.layout.value.has('B.md')).toBe(false)
 		expect(parseSavedLayout(fake.stored.text).layout.get('Renamed.md')).toEqual(position)
+	})
+
+	it('Should keep a layout reorganized in another window when a note is renamed', async () => {
+		await state.refresh()
+		// Evolve the layout with an update, so it differs from a fresh one
+		fake.files.children.push(note('D', ['A']))
+		await state.update()
+		const other = new GraphLayoutState(fake.workspace, new WritableStore(false))
+		await other.refresh()
+		await other.reorganize()
+		const reorganized = other.layout.value
+		expect(state.layout.value).not.toEqual(reorganized)
+
+		const change = {
+			moved: [{ oldPath: `${root}/B.md`, node: { name: 'Renamed', path: `${root}/Renamed.md`, fileType: '.md' } }]
+		}
+		await other.onTreeChange(change)
+		await state.onTreeChange(change)
+
+		const { layout } = parseSavedLayout(fake.stored.text)
+		expect(layout.get('Renamed.md')).toEqual(reorganized.get('B.md'))
+		for (const id of ['A.md', 'C.md', 'D.md']) expect(layout.get(id)).toEqual(reorganized.get(id))
+		expect(state.layout.value).toEqual(layout)
 	})
 
 	it('Should keep a note\'s position when it\'s renamed while a refresh is loading', async () => {
@@ -189,6 +215,25 @@ describe('GraphLayoutState', () => {
 			await state.refresh()
 			expect(state.layout.value.has('D.md')).toBe(true)
 		})
+	})
+
+	it('Should replace the layout with a fresh one when reorganizing', async () => {
+		await state.refresh()
+		// Evolve the layout with an update, so it differs from a fresh one
+		fake.files.children.push(note('D', ['A']))
+		await state.refresh()
+		await state.update()
+
+		const reorganized = state.reorganize()
+		await Promise.resolve()
+		expect(state.organizing.value).toBe(true)
+		await reorganized
+		expect(state.organizing.value).toBe(false)
+		const fresh = layoutGraph(buildGraph(fake.files))
+		expect(state.layout.value).toEqual(fresh)
+		expect(parseSavedLayout(fake.stored.text).layout).toEqual(fresh)
+		expect(state.stale.value).toBeNull()
+		expect(state.reorganizing.value).toBe(true)
 	})
 
 	describe('Showing graphs', () => {

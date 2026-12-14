@@ -22,6 +22,10 @@ If you turn off **Update Graph Automatically** in the [[Graph|Graph settings]], 
 
 Renaming or moving a note keeps its place in the graph.
 
+Because notes never jump around on their own, a graph that has grown for a long time can end up with notes squeezed into awkward spots. When that happens, choose **Reorganize Graph** at the bottom of the Graph Filters, or run it from the [[Command Palette]]. Tangent lays out the whole graph afresh, grouping linked notes and keeping lines from crossing where it can, and the notes glide to their new places. Because every note may move, Tangent asks before it does this.
+
+Your layout is kept exactly as it is until you choose **Reorganize Graph**, even when a newer version of Tangent lays out graphs differently. This is intentional: the places you've come to know stay put until you decide otherwise.
+
 The layout is saved in your workspace's `.tangent` folder. If it is ever lost, Tangent lays the graph out afresh and lets you know that notes may be in new positions.
 
 # Moving Around

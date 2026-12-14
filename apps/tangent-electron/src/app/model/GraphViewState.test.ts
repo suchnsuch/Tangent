@@ -34,6 +34,16 @@ describe('GraphViewState', () => {
 		state = makeState()
 	})
 
+	it('Should fit every graph to the new layout when reorganizing, until disposed', async () => {
+		const other = makeState()
+		const disposed = makeState()
+		disposed.dispose()
+		await layoutState.reorganize()
+		expect(state.options.pan.value).toBeNull()
+		expect(other.options.pan.value).toBeNull()
+		expect(disposed.options.pan.value).toEqual({ x: 10, y: 20 })
+	})
+
 	it('Should pass search steps to the shown graph, and drop them once it\'s gone', () => {
 		const steps: number[] = []
 		const stop = state.onSearchStep(direction => steps.push(direction))

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { getContext } from 'svelte'
 import type { Workspace } from 'app/model'
+import { CommandAction as command } from 'app/model/commands'
 import { createCommandHandler } from 'app/model/commands/Command'
 import type { GraphCommandContext } from 'app/model/commands/GraphCommand'
 import type GraphViewState from 'app/model/GraphViewState'
@@ -24,7 +25,8 @@ const searchCommandHandler = createCommandHandler([workspace.commands.searchGrap
 })
 
 // svelte-ignore state_referenced_locally
-const { options, scopeError, groupErrors, searchPosition, filtersOpen } = graphState
+const { layoutState, options, scopeError, groupErrors, searchPosition, filtersOpen } = graphState
+const { organizing } = layoutState
 const { search, scope, showTags, showUnresolved, orphans, groups } = options
 
 function updateGroup(index: number, change: Partial<GraphGroupDefinition>) {
@@ -162,6 +164,14 @@ function focusOnOpen(input: HTMLInputElement) {
 		</div>
 	{/each}
 	<button class="subtle" onclick={addGroup}>Add Group</button>
+
+	<h2>Layout</h2>
+	<button class="subtle" disabled={$organizing} use:command={{
+		command: workspace.commands.reorganizeGraph,
+		context: { graph: graphState }
+	}}>
+		{$organizing ? 'Organizing…' : 'Reorganize Graph…'}
+	</button>
 </div>
 
 <style lang="scss">

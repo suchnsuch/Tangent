@@ -6,7 +6,7 @@ The [[Graph View]] is the Graph Lens of your whole workspace, shown filling the 
 * Zooming stays within the panel and never takes you to another view.
 * `Cmd/Ctrl+F` searches the graph while its panel is the current one.
 
-A note is at the same place in every graph. This means a small set can look spread out, as its notes keep the places they have in the whole workspace.
+A note is at the same place in every graph. This means a small set can look spread out, as its notes keep the places they have in the whole workspace. It also means that **Reorganize Graph** moves the notes in every graph, not just the one you're looking at.
 
 # Settings
 The filter button in the lens settings opens the Graph Filters, which work as they do in the [[Graph View]]. A set can have several Graph Lenses, each with its own filters and groups. These are saved with the set. Your zoom, position, and search are not: a Graph Lens opens with all of its notes in view.

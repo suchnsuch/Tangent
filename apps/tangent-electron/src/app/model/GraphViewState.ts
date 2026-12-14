@@ -83,6 +83,10 @@ export default class GraphViewState {
 			// The notes the queries match can change whenever the graph does
 			layoutState.graph.subscribe(() => {
 				if (this.queries) this.runQueries()
+			}),
+			// Every note may have moved, so show the whole new layout
+			layoutState.reorganizing.subscribe(reorganizing => {
+				if (reorganizing) this.fit()
 			})
 		]
 	}
