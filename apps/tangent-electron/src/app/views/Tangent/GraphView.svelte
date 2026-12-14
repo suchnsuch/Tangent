@@ -1,6 +1,7 @@
 <script lang="ts">
-import { onMount } from 'svelte'
+import { getContext, onMount } from 'svelte'
 
+import type { Workspace } from 'app/model'
 import type GraphViewState from 'app/model/GraphViewState'
 import { startDrag } from 'app/utils/dragging'
 import ZoomGesture from 'app/utils/ZoomGesture'
@@ -11,6 +12,15 @@ import { centerPoints, fitPoints, zoomAround } from 'common/graph/viewport'
 import type { TreeNode } from 'common/trees'
 import GraphEdgeView from './GraphEdgeView.svelte'
 import GraphNodeView from './GraphNodeView.svelte'
+
+const workspace = getContext('workspace') as Workspace
+
+const {
+	showGraphArrows,
+	sizeGraphNodesByLinks,
+	graphLabelZoom,
+	graphLinkThickness
+} = workspace.settings
 
 let {
 	graphState,
@@ -31,6 +41,9 @@ let {
 	open: (target: TreeNode, event: MouseEvent | KeyboardEvent) => void
 } = $props()
 
+// Marker ids are shared by the whole document, and several graphs can be shown at once
+const arrowId = $props.id()
+
 // svelte-ignore state_referenced_locally
 const { layoutState, options } = graphState
 const { graph, layout } = layoutState
@@ -42,8 +55,8 @@ const {
 
 const nodeRadius = 3
 const nodeRadiusPerNeighbor = 1.5
-// Past this zoom every node shows its name; before it, only the hovered one does
-const labelZoom = 1.5
+// Used for every node when nodes aren't sized by their links
+const uniformNodeRadius = 4
 // Nodes grow more slowly than the distances between them as you zoom, and only within these bounds
 const minNodeScale = .5
 const maxNodeScale = 1.5
@@ -64,7 +77,8 @@ let filter: GraphFilter = $derived({
 })
 let filtered = $derived($graph ? filterGraph($graph, filter) : null)
 
-let showLabels = $derived($zoom >= labelZoom)
+// Past the label zoom every node shows its name; before it, only the hovered one does
+let showLabels = $derived($zoom >= $graphLabelZoom)
 let nodeScale = $derived(Math.min(maxNodeScale, Math.max(minNodeScale, Math.sqrt($zoom))))
 
 // The zoom that node positions were last computed for, so pan can follow zoom changes
@@ -118,7 +132,23 @@ function fitView(points: Point[]) {
 }
 
 function radiusOf(id: string) {
-	return (nodeRadius + Math.sqrt(filtered?.degree.get(id) ?? 0) * nodeRadiusPerNeighbor) * nodeScale
+	const base = $sizeGraphNodesByLinks
+		? nodeRadius + Math.sqrt(filtered?.degree.get(id) ?? 0) * nodeRadiusPerNeighbor
+		: uniformNodeRadius
+	return base * nodeScale
+}
+
+/**
+ * Where an edge ends: at the target's center, or at its rim when an arrow is drawn there
+ */
+function edgeEnd(edge: { from: string, to: string }, from: Point, to: Point): Point {
+	if (!$showGraphArrows) return to
+	const dx = to.x - from.x
+	const dy = to.y - from.y
+	const length = Math.sqrt(dx * dx + dy * dy)
+	const inset = radiusOf(edge.to) + 1
+	if (length <= inset) return to
+	return { x: to.x - dx / length * inset, y: to.y - dy / length * inset }
 }
 
 function screenPosition(id: string): Point {
@@ -199,6 +229,7 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	bind:this={view}
 	class="GraphView"
 	class:showLabels
+	style:--linkThickness={$graphLinkThickness + 'px'}
 	tabindex="0"
 	onwheel={onWheel}
 	onpointerdown={onPointerDown}
@@ -206,11 +237,19 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	{#if filtered && $pan}
 		<div class="container" style:transform={`translate(${$pan.x}px, ${$pan.y}px)`}>
 			<svg class="edges">
+				<defs>
+					<!-- Takes the color of the link it ends -->
+					<marker id={arrowId} viewBox="0 0 10 10" refX="10" refY="5"
+						markerWidth="6" markerHeight="6" orient="auto-start-reverse"
+					>
+						<path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
+					</marker>
+				</defs>
 				{#each filtered.edges as edge (edgeKey(edge))}
 					{@const from = screenPosition(edge.from)}
 					{@const to = screenPosition(edge.to)}
 					{#if from && to}
-						<GraphEdgeView {edge} {from} {to} />
+						<GraphEdgeView {edge} {from} to={edgeEnd(edge, from, to)} arrow={$showGraphArrows ? arrowId : null} />
 					{/if}
 				{/each}
 			</svg>

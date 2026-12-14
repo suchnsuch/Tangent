@@ -9,3 +9,5 @@ A note is at the same place in every graph. This means a small set can look spre
 
 # Settings
 A set can have several Graph Lenses. Your zoom and position are not saved: a Graph Lens opens with all of its notes in view.
+
+Settings for how graphs are drawn, such as arrows and link thickness, are shared by every graph and are found in the [[Graph|Graph settings]].

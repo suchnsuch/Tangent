@@ -9,7 +9,7 @@ The Graph View is the [[Graph Lens]] of your whole workspace, shown filling the 
 # Reading the Graph
 Each note is a dot. The more notes a note links to or is linked from, the larger its dot. Tags are drawn in the accent color, and links to notes that don't exist yet are drawn as hollow circles.
 
-Links are lines between notes. Embeds are dashed, and links to tags are drawn in the accent color.
+Links are lines between notes. Embeds are dashed, and links to tags are drawn in the accent color. If you turn on **Show Arrows** in the [[Graph|Graph settings]], each link shows which way it points.
 
 Notes that aren't connected to anything are placed in rings around the outside of the graph.
 
@@ -23,7 +23,7 @@ Renaming or moving a note keeps its place in the graph.
 The layout is saved in your workspace's `.tangent` folder. If it is ever lost, Tangent lays the graph out afresh and lets you know that notes may be in new positions.
 
 # Moving Around
-You can pan the graph by scrolling or by dragging its background, and zoom by pinching or holding `Cmd/Ctrl` while scrolling. Note names appear once you zoom in far enough.
+You can pan the graph by scrolling or by dragging its background, and zoom by pinching or holding `Cmd/Ctrl` while scrolling. Note names appear once you zoom in far enough; you can change how far with **Label Zoom** in the [[Graph|Graph settings]].
 
 Hover over a note to see its name.
 

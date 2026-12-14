@@ -305,6 +305,41 @@ export default class Settings extends ObjectStore {
 		defaultValue: true
 	})
 
+	// Graph
+	showGraphArrows = new Setting<boolean>({
+		name: 'Show Arrows',
+		description: 'When active, graph links show an arrow pointing at the note being linked to.',
+		defaultValue: false
+	})
+
+	sizeGraphNodesByLinks = new Setting<boolean>({
+		name: 'Size Nodes by Links',
+		description: 'When active, notes with more links are drawn larger in the graph.',
+		defaultValue: true
+	})
+
+	graphLabelZoom = new Setting<number>({
+		name: 'Label Zoom',
+		description: 'Note names appear once the graph is zoomed in past this level.',
+		defaultValue: 1.5,
+		range: {
+			min: .25,
+			max: 6,
+			step: .25
+		}
+	})
+
+	graphLinkThickness = new Setting<number>({
+		name: 'Link Thickness',
+		description: 'How thick links are drawn in the graph, in pixels.',
+		defaultValue: 1,
+		range: {
+			min: .5,
+			max: 4,
+			step: .5
+		}
+	})
+
 	// Sets
 	cardViewCardsHoldAltToScroll = new Setting<boolean>({
 		name: 'Cards Scroll With Alt',

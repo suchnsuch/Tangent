@@ -12,6 +12,7 @@ import CreationRules from './CreationRules.svelte'
 import Database from './Database.svelte'
 import Updates from './Updates.svelte'
 import About from './About.svelte'
+import Graph from './Graph.svelte'
 import Maps from './Maps.svelte'
 import Notes from './Notes.svelte'
 import Styles from './Styles.svelte'
@@ -61,6 +62,10 @@ const menus = [
 	{
 		name: 'Database',
 		component: Database
+	},
+	{
+		name: 'Graph',
+		component: Graph
 	},
 	{
 		name: 'Maps',
