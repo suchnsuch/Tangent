@@ -6,15 +6,25 @@ const italic_formatting = { italic: true, hiddenGroup: true }
 const bold_formatting = { bold: true, hiddenGroup: true }
 const italic_and_bold_formatting = { italic: true, bold: true, hiddenGroup: true }
 
-function boldAndInlineFormatting(length: number) {
-	switch (length) {
+function boldAndInlineFormatting(char: string, count: number) {
+	let format = {}
+	let token = ''
+	
+	switch (count) {
 		case 1:
-			return italic_formatting
+			format = italic_formatting
 		case 2:
-			return bold_formatting
+			format = bold_formatting
 		case 3:
-			return italic_and_bold_formatting
+			format = italic_and_bold_formatting
 	}
+	switch (char) {
+		case '*':
+			token = 'star'
+		case '_':
+			token = 'underline'
+	}
+	return {...format, token}
 }
 
 const startAttributes = { start: true, hidden: true } as const
@@ -52,7 +62,7 @@ export function parseEmphasis(char: string, parser: NoteParser): boolean {
 	}
 	else if (!isOpen && rightTouchingText) {
 		parser.commitSpan(null, -count+1)
-		builder.addOpenFormat(formatString, {...boldAndInlineFormatting(count), token: {'*': 'star', '_': 'underline'}[char]})
+		builder.addOpenFormat(formatString, boldAndInlineFormatting(char, count))
 		parser.commitSpan(startAttributes)
 	}
 	return true
