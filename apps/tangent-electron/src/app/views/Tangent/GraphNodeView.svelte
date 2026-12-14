@@ -9,6 +9,8 @@ let {
 	radius,
 	hovered = false,
 	labeled = false,
+	added = false,
+	removed = false,
 	onclick = null,
 	onpointerenter = null,
 	onpointerleave = null,
@@ -21,6 +23,9 @@ let {
 	hovered?: boolean
 	/** Shows the label at the current zoom, even when not hovered */
 	labeled?: boolean
+	added?: boolean
+	/** A ghost of a node removed by the last update, which fades out */
+	removed?: boolean
 	onclick?: (event: MouseEvent) => void
 	onpointerenter?: (event: PointerEvent) => void
 	onpointerleave?: (event: PointerEvent) => void
@@ -33,6 +38,8 @@ let {
 <div
 	class={'GraphNodeView ' + kind}
 	class:hovered
+	class:added
+	class:removed
 	style:transform={`translate(${position.x}px, ${position.y}px)`}
 	style:--radius={radius + 'px'}
 	{onclick}
@@ -41,7 +48,7 @@ let {
 >
 	<span class="dot"></span>
 	<!-- Labels that can't show aren't rendered at all, as hundreds of hidden ones slow down zooming -->
-	{#if name && (labeled || hovered)}
+	{#if name && (labeled || hovered || added)}
 		<span class="label">{name}</span>
 	{/if}
 </div>
@@ -89,8 +96,35 @@ let {
 		transition: opacity .2s;
 	}
 
-	&.hovered .label {
-		opacity: 1;
+	&.hovered, &.added {
+		.label {
+			opacity: 1;
+		}
 	}
+
+	&.added .dot {
+		background: var(--accentBackgroundColor);
+		animation: pulse 1s ease-out 3;
+	}
+
+	&.removed {
+		pointer-events: none;
+		animation: fadeOut 2.5s ease-in forwards;
+
+		.dot {
+			background: none;
+			border: 1px dashed var(--deemphasizedTextColor);
+		}
+	}
+}
+
+@keyframes pulse {
+	0% { box-shadow: 0 0 0 0 var(--accentBackgroundColor); }
+	100% { box-shadow: 0 0 0 calc(var(--radius) * 2.5) transparent; }
+}
+
+@keyframes fadeOut {
+	from { opacity: 1; }
+	to { opacity: 0; }
 }
 </style>

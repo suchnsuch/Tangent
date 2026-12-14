@@ -2,10 +2,13 @@
 import { getContext, onMount } from 'svelte'
 
 import type { Workspace } from 'app/model'
+import { CommandAction as command } from 'app/model/commands'
+import { createCommandHandler } from 'app/model/commands/Command'
 import type GraphViewState from 'app/model/GraphViewState'
 import { startDrag } from 'app/utils/dragging'
 import ZoomGesture from 'app/utils/ZoomGesture'
 import type { Point } from 'common/geometry'
+import { GraphDiff } from 'common/graph/diffGraph'
 import { filterGraph, type GraphFilter } from 'common/graph/filterGraph'
 import { edgeKey, type GraphNode } from 'common/graph/graphTypes'
 import { centerPoints, fitPoints, zoomAround } from 'common/graph/viewport'
@@ -44,9 +47,14 @@ let {
 // Marker ids are shared by the whole document, and several graphs can be shown at once
 const arrowId = $props.id()
 
+// The graph's own commands only get their shortcuts here, as the workspace handles ungrouped ones
+const commandHandler = createCommandHandler([
+	workspace.commands.updateGraph
+])
+
 // svelte-ignore state_referenced_locally
 const { layoutState, options } = graphState
-const { graph, layout } = layoutState
+const { graph, layout, stale, recentChange } = layoutState
 const {
 	zoom,
 	pan,
@@ -76,6 +84,9 @@ let filter: GraphFilter = $derived({
 	scope: $notes
 })
 let filtered = $derived($graph ? filterGraph($graph, filter) : null)
+// Notes placed again as they got their first link are highlighted as if they were new
+let addedNodes = $derived(new Set([...$recentChange?.diff.addedNodes.map(n => n.id) ?? [], ...$recentChange?.placedAgain ?? []]))
+let addedEdges = $derived(new Set($recentChange?.diff.addedEdges.map(edgeKey)))
 
 // Past the label zoom every node shows its name; before it, only the hovered one does
 let showLabels = $derived($zoom >= $graphLabelZoom)
@@ -233,6 +244,7 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	tabindex="0"
 	onwheel={onWheel}
 	onpointerdown={onPointerDown}
+	onkeydown={commandHandler}
 >
 	{#if filtered && $pan}
 		<div class="container" style:transform={`translate(${$pan.x}px, ${$pan.y}px)`}>
@@ -249,7 +261,10 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 					{@const from = screenPosition(edge.from)}
 					{@const to = screenPosition(edge.to)}
 					{#if from && to}
-						<GraphEdgeView {edge} {from} to={edgeEnd(edge, from, to)} arrow={$showGraphArrows ? arrowId : null} />
+						<GraphEdgeView {edge} {from} to={edgeEnd(edge, from, to)}
+							arrow={$showGraphArrows ? arrowId : null}
+							added={addedEdges.has(edgeKey(edge))}
+						/>
 					{/if}
 				{/each}
 			</svg>
@@ -264,12 +279,29 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 						radius={radiusOf(node.id)}
 						hovered={hoveredId === node.id}
 						labeled={showLabels}
+						added={addedNodes.has(node.id)}
 						onclick={e => onNodeClick(e, node)}
 						onpointerenter={() => hoveredId = node.id}
 						onpointerleave={() => { if (hoveredId === node.id) hoveredId = null }}
 					/>
 				{/if}
 			{/each}
+
+			{#each [...($recentChange?.removedPositions ?? [])] as [id, position] (id)}
+				{#if position}
+					<GraphNodeView kind="note" removed
+						position={{ x: position.x * $zoom, y: position.y * $zoom }}
+						radius={nodeRadius}
+					/>
+				{/if}
+			{/each}
+		</div>
+	{/if}
+
+	{#if $stale}
+		<div class="staleNotice" onpointerdown={e => e.stopPropagation()} role="status">
+			<span>Changed since the layout was saved: {GraphDiff.describe($stale)}</span>
+			<button use:command={{ command: workspace.commands.updateGraph }}>Update</button>
 		</div>
 	{/if}
 </main>
@@ -306,5 +338,23 @@ function openNode(id: string, event: MouseEvent | KeyboardEvent) {
 	height: 1px;
 	overflow: visible;
 	pointer-events: none;
+}
+
+.staleNotice {
+	position: absolute;
+	left: 50%;
+	bottom: 1.5em;
+	transform: translateX(-50%);
+
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	padding: .5em .5em .5em 1em;
+
+	background: var(--backgroundColor);
+	border: 1px solid var(--borderColor);
+	border-radius: var(--borderRadius);
+	color: var(--deemphasizedTextColor);
+	cursor: default;
 }
 </style>

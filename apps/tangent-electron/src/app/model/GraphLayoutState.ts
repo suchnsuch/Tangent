@@ -1,7 +1,7 @@
 import Logger from 'js-logger'
 
 import { buildGraph, pathToGraphId } from 'common/graph/buildGraph'
-import { newlyLinked, newlyOrphaned } from 'common/graph/diffGraph'
+import { diffGraph, GraphDiff, newlyLinked, newlyOrphaned } from 'common/graph/diffGraph'
 import { graphFingerprint } from 'common/graph/graphFingerprint'
 import type { Graph } from 'common/graph/graphTypes'
 import { type GraphLayout, layoutGraph } from 'common/graph/layoutGraph'
@@ -13,8 +13,19 @@ import type Workspace from './Workspace'
 
 const log = Logger.get('graph')
 
+/** How long the highlight of an update's changes plays, in milliseconds */
+const CHANGE_HIGHLIGHT_DURATION = 3000
 /** How long a burst of index changes must settle before the graph is refreshed, in milliseconds */
 const REFRESH_DELAY = 500
+
+/** What an update changed, for highlighting */
+export interface GraphChange {
+	diff: GraphDiff
+	/** Nodes that were already there but were placed again, e.g. once they got their first link */
+	placedAgain: string[]
+	/** Where the removed nodes were, so they can fade out in place */
+	removedPositions: GraphLayout
+}
 
 /** The workspace's one graph layout, shared by every graph shown in the window */
 export default class GraphLayoutState {
@@ -24,6 +35,10 @@ export default class GraphLayoutState {
 
 	readonly graph = new WritableStore<Graph>(null)
 	readonly layout = new WritableStore<GraphLayout>(null)
+	/** What changed since the layout was saved, or null when the layout is current */
+	readonly stale = new WritableStore<GraphDiff>(null)
+	/** What the last update changed, while its highlight plays */
+	readonly recentChange = new WritableStore<GraphChange>(null)
 
 	private saved: SavedGraphLayout = null
 	/** The text `saved` was last read from or saved as */
@@ -31,6 +46,7 @@ export default class GraphLayoutState {
 	/** Renames that `saved` doesn't have yet, by graph id */
 	private pendingRenames: { from: string, to: string }[] = []
 	private reportReset = false
+	private changeTimeout: ReturnType<typeof setTimeout> = null
 
 	private shownCount = 0
 	private stopFollowing: () => void = null
@@ -41,8 +57,8 @@ export default class GraphLayoutState {
 	}
 
 	/**
-	 * Follows the index while a graph is shown, keeping the layout current. However many graphs are
-	 * shown, they share one refresh and save.
+	 * Follows the index while a graph is shown, keeping the layout current: updated, or marked stale when
+	 * it doesn't update automatically. However many graphs are shown, they share one refresh and save.
 	 * @returns A function to call once the graph is no longer shown
 	 */
 	show() {
@@ -72,20 +88,59 @@ export default class GraphLayoutState {
 	}
 
 	/**
-	 * Rebuilds the graph from the index. When the graph's shape differs from the saved layout, the layout
-	 * is updated, starting from the saved one: existing nodes never move, and only new ones are placed.
-	 * Without a saved layout, a fresh one is computed and saved.
+	 * Rebuilds the graph from the index without moving anything. When the graph's shape differs
+	 * from the saved layout, the layout is marked stale until `update()`, or is updated right away
+	 * (placing new nodes only) when the graph updates automatically. Without a saved layout,
+	 * a fresh one is computed and saved.
 	 */
 	async refresh() {
 		await this.load()
 
 		const graph = buildGraph(this.workspace.directoryStore.files)
-		if (this.saved && graphFingerprint(graph) === this.saved.fingerprint) {
-			// Names can change without affecting the layout
-			this.graph.set(graph)
+		if (!this.saved) {
+			this.updateLayout(graph)
 			return
 		}
-		this.updateLayout(graph)
+
+		// Names can change without affecting the layout
+		this.graph.set(graph)
+		if (graphFingerprint(graph) === this.saved.fingerprint) {
+			this.stale.set(null)
+		}
+		else if (this.workspace.settings.updateGraphAutomatically.value) {
+			this.updateAndHighlight(graph)
+		}
+		else {
+			this.stale.set(diffGraph(this.saved.graph, graph))
+		}
+	}
+
+	/**
+	 * Updates the layout to match the index, starting from the saved one, then highlights what changed.
+	 * Existing nodes never move; only new ones are placed, whether updating automatically or not.
+	 */
+	async update() {
+		await this.load()
+		this.updateAndHighlight(buildGraph(this.workspace.directoryStore.files))
+	}
+
+	private updateAndHighlight(graph: Graph) {
+		const before = this.saved
+		const placedAgain = this.updateLayout(graph)
+		if (!before) return
+
+		const diff = diffGraph(before.graph, graph)
+		if (GraphDiff.isEmpty(diff)) return
+		this.recentChange.set({
+			diff,
+			placedAgain,
+			removedPositions: new Map(diff.removedNodes.map(n => [n.id, before.layout.get(n.id)]))
+		})
+		if (this.changeTimeout) clearTimeout(this.changeTimeout)
+		this.changeTimeout = setTimeout(() => {
+			this.recentChange.set(null)
+			this.changeTimeout = null
+		}, CHANGE_HIGHLIGHT_DURATION)
 	}
 
 	/** Gets the latest saved layout, as other windows of the workspace save to the same file */
@@ -127,8 +182,11 @@ export default class GraphLayoutState {
 		this.save()
 	}
 
-	/** Lays out the graph afresh without a saved layout, and otherwise only places what's new */
-	private updateLayout(graph: Graph) {
+	/**
+	 * Lays out the graph afresh without a saved layout, and otherwise only places what's new
+	 * @returns The existing nodes that were placed again
+	 */
+	private updateLayout(graph: Graph): string[] {
 		const start = performance.now()
 		// A note created empty starts out among the orphans; once linked, it's placed like a new one.
 		// The other way round, a note that loses its last link moves out to the orphans.
@@ -147,6 +205,7 @@ export default class GraphLayoutState {
 			})
 		}
 		this.reportReset = false
+		return placeAgain
 	}
 
 	/** Shows and saves a new layout of the graph */
@@ -154,6 +213,7 @@ export default class GraphLayoutState {
 		this.saved = createSavedLayout(graph, layout)
 		this.layout.set(layout)
 		this.graph.set(graph)
+		this.stale.set(null)
 		this.save()
 	}
 

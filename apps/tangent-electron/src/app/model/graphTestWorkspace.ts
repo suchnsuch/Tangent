@@ -35,9 +35,11 @@ export interface FakeWorkspace {
 	messages: UserMessage[]
 	stored: { text: string }
 	hasSavedLayout: WritableStore<boolean>
+	updateAutomatically: WritableStore<boolean>
 }
 
 export function makeWorkspace(notes: TreeNode[], storedText: string = null, hadSavedLayout = false): FakeWorkspace {
+	const updateAutomatically = new WritableStore(false)
 	const files: TreeNode = { name: root, path: root, fileType: 'folder', children: notes }
 	const store = new DirectoryStore(files)
 	const saved: string[] = []
@@ -45,6 +47,7 @@ export function makeWorkspace(notes: TreeNode[], storedText: string = null, hadS
 	const stored = { text: storedText }
 	const workspace = {
 		directoryStore: Object.assign(store, { files }),
+		settings: { updateGraphAutomatically: updateAutomatically },
 		api: {
 			graph: {
 				loadLayout: async () => stored.text,
@@ -56,5 +59,5 @@ export function makeWorkspace(notes: TreeNode[], storedText: string = null, hadS
 			postMessage: (message: UserMessage) => messages.push(message)
 		}
 	} as unknown as Workspace
-	return { workspace, files, store, saved, messages, stored, hasSavedLayout: new WritableStore(hadSavedLayout) }
+	return { workspace, files, store, saved, messages, stored, hasSavedLayout: new WritableStore(hadSavedLayout), updateAutomatically }
 }

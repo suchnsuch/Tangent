@@ -28,6 +28,7 @@ describe('GraphLayoutState', () => {
 		const reopened = new GraphLayoutState(fake.workspace, fake.hasSavedLayout)
 		await reopened.refresh()
 		expect(reopened.layout.value).toEqual(layout)
+		expect(reopened.stale.value).toBeNull()
 		expect(fake.saved).toHaveLength(1)
 	})
 
@@ -42,6 +43,30 @@ describe('GraphLayoutState', () => {
 		await new GraphLayoutState(corrupt.workspace, corrupt.hasSavedLayout).refresh()
 		expect(corrupt.messages).toHaveLength(1)
 		expect(corrupt.saved).toHaveLength(1)
+	})
+
+	it('Should mark the graph stale without moving anything when notes change', async () => {
+		await state.refresh()
+		const layout = state.layout.value
+
+		fake.files.children.push(note('D', ['A']))
+		await state.refresh()
+		expect(state.layout.value).toBe(layout)
+		expect(state.stale.value.addedNodes.map(n => n.id)).toEqual(['D.md'])
+		expect(fake.saved).toHaveLength(1)
+	})
+
+	it('Should update, save and highlight the change', async () => {
+		await state.refresh()
+		fake.files.children.push(note('D', ['A']))
+		await state.refresh()
+
+		await state.update()
+		expect(state.stale.value).toBeNull()
+		expect(state.layout.value.has('D.md')).toBe(true)
+		expect(state.recentChange.value.diff.addedNodes.map(n => n.id)).toEqual(['D.md'])
+		expect(fake.saved).toHaveLength(2)
+		expect(parseSavedLayout(fake.stored.text).layout.has('D.md')).toBe(true)
 	})
 
 	it('Should move saved positions to the new path when a note is renamed', async () => {
@@ -59,6 +84,7 @@ describe('GraphLayoutState', () => {
 	it('Should keep a note\'s position when it\'s renamed while a refresh is loading', async () => {
 		await state.refresh()
 		const position = state.layout.value.get('C.md')
+		fake.updateAutomatically.set(true)
 
 		const reopened = new GraphLayoutState(fake.workspace, fake.hasSavedLayout)
 		const refreshed = reopened.refresh()
@@ -87,8 +113,9 @@ describe('GraphLayoutState', () => {
 		expect(fake.saved).toHaveLength(1)
 	})
 
-	describe('Updating as notes change', () => {
+	describe('Updating automatically', () => {
 		beforeEach(async () => {
+			fake.updateAutomatically.set(true)
 			await state.refresh()
 		})
 
@@ -98,11 +125,13 @@ describe('GraphLayoutState', () => {
 			await state.refresh()
 
 			const after = state.layout.value
+			expect(state.stale.value).toBeNull()
 			for (const [id, p] of before) expect(after.get(id)).toEqual(p)
 			const d = after.get('D.md')
 			const a = after.get('A.md')
 			const distanceTo = (p: { x: number, y: number }) => Math.hypot(d.x - p.x, d.y - p.y)
 			expect(distanceTo(a)).toBeLessThan(Math.max(...[...before.values()].map(distanceTo)))
+			expect(state.recentChange.value.diff.addedNodes.map(n => n.id)).toEqual(['D.md'])
 			expect(fake.saved).toHaveLength(2)
 		})
 
@@ -111,6 +140,7 @@ describe('GraphLayoutState', () => {
 			fake.files.children.find(n => n.name === 'B').meta = note('B', ['C']).meta
 			await state.refresh()
 
+			expect(state.stale.value).toBeNull()
 			expect(state.layout.value).toEqual(before)
 			expect(parseSavedLayout(fake.stored.text).graph.edges.some(e => e.from === 'B.md' && e.to === 'C.md')).toBe(true)
 		})
@@ -128,6 +158,8 @@ describe('GraphLayoutState', () => {
 				Math.hypot(layout.get('D.md').x - layout.get('A.md').x, layout.get('D.md').y - layout.get('A.md').y)
 			expect(distanceToA(linked)).toBeLessThan(distanceToA(asOrphan))
 			for (const id of ['A.md', 'B.md', 'C.md']) expect(linked.get(id)).toEqual(asOrphan.get(id))
+			// It's highlighted like a new note as it moves in
+			expect(state.recentChange.value.placedAgain).toEqual(['D.md'])
 		})
 
 		it('Should move a note that loses its last link out to the orphans', async () => {
@@ -144,6 +176,8 @@ describe('GraphLayoutState', () => {
 			expect(distanceToA(orphaned)).toBeGreaterThan(linkLength)
 			expect(distanceToA(orphaned)).toBeGreaterThan(distanceToA(linked))
 			for (const id of ['A.md', 'B.md']) expect(orphaned.get(id)).toEqual(linked.get(id))
+			// It's highlighted like a new note as it moves out
+			expect(state.recentChange.value.placedAgain).toEqual(['C.md'])
 		})
 
 		it('Should compute nothing until a graph is shown again', async () => {
@@ -162,6 +196,7 @@ describe('GraphLayoutState', () => {
 		afterEach(() => { vi.useRealTimers() })
 
 		it('Should refresh and save once however many graphs are shown', async () => {
+			fake.updateAutomatically.set(true)
 			const refresh = vi.spyOn(state, 'refresh')
 			const stops = [state.show(), state.show()]
 			await vi.advanceTimersByTimeAsync(0)

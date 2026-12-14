@@ -16,7 +16,9 @@ Notes that aren't connected to anything are placed in rings around the outside o
 # A Graph That Stays Put
 Your graph keeps its shape. Notes stay where they are each time you open the Graph View, so over time you get to know where things live.
 
-When your notes change, the graph grows without rearranging itself. New notes appear near the notes they link to and removed notes disappear, but no note that is already in the graph moves. This happens while the Graph View is open, and when you open it again after making changes elsewhere.
+When your notes change, the graph grows without rearranging itself. New notes appear near the notes they link to and removed notes disappear, but no note that is already in the graph moves. New notes pulse, new links draw in, and removed notes fade away, so you can see what grew. This happens while the Graph View is open, and when you open it again after making changes elsewhere.
+
+If you turn off **Update Graph Automatically** in the [[Graph|Graph settings]], the graph waits for you instead. A notice at the bottom tells you what changed since the graph was last laid out, for example "+3 notes, −1 link". Choose **Update**, or press `Cmd/Ctrl+Shift+U`, to add the changes, just as they would have been added automatically.
 
 Renaming or moving a note keeps its place in the graph.
 

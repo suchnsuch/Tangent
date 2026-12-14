@@ -329,6 +329,12 @@ export default class Settings extends ObjectStore {
 		}
 	})
 
+	updateGraphAutomatically = new Setting<boolean>({
+		name: 'Update Graph Automatically',
+		description: 'When active, notes you add or remove are added to or removed from the graph as you make them, without moving any other note. When inactive, the graph lists what changed and waits for you to update it.',
+		defaultValue: true
+	})
+
 	graphLinkThickness = new Setting<number>({
 		name: 'Link Thickness',
 		description: 'How thick links are drawn in the graph, in pixels.',

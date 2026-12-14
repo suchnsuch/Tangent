@@ -13,6 +13,7 @@ import type WorkspaceCommand from './WorkspaceCommand'
 import MoveFileCommand from './MoveFileCommand'
 import DeleteNodeCommand from './DeleteNode'
 import SetFocusLevelCommand from './SetFocusLevel'
+import UpdateGraphCommand from './UpdateGraph'
 import ToggleFocusModeCommand from './ToggleFocusMode'
 import OpenPreferencesCommand from './OpenPreferences'
 import OpenLogsCommand from './OpenLogs'
@@ -155,6 +156,7 @@ function createAllCommands(workspace: Workspace) {
 			toggle: true,
 			shortcut: 'Mod+Shift+G'
 		}),
+		updateGraph: new UpdateGraphCommand(workspace, { shortcut: 'Mod+Shift+U' }),
 		setThreadFocusLevel: new SetFocusLevelCommand(workspace, {
 			targetFocusLevel: FocusLevel.Thread
 		}),

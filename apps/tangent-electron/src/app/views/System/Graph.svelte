@@ -18,4 +18,9 @@ const settings = workspace.settings
 		<SettingView setting={settings.graphLinkThickness} />
 		<SettingView setting={settings.graphLabelZoom} />
 	</div>
+
+	<h2>Notes Added or Removed</h2>
+	<div class="settingsGroup">
+		<SettingView setting={settings.updateGraphAutomatically} />
+	</div>
 </main>

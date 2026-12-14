@@ -7,3 +7,5 @@ Enabling **Show Arrows** adds an arrowhead to each link in the Graph View, point
 The **Link Thickness** setting defines how thick the links between notes are drawn.
 
 The **Label Zoom** setting defines how far you need to zoom into the Graph View before note names appear. Hovering over a note always shows its name.
+
+When **Update Graph Automatically** is enabled, which it is by default, notes you add or remove appear in the Graph View without you choosing **Update**. New notes are placed near the notes they link to, and no note that is already in the graph moves. When disabled, the Graph View shows a notice listing what changed and waits for you to choose **Update**.
