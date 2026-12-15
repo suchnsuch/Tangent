@@ -303,6 +303,9 @@ export function buildMainMenu(workspace: Workspace): MenuItemConstructorOptions[
 			label: 'View',
 			submenu: [
 				{
+					command: cmds.setGraphFocusLevel
+				},
+				{
 					command: cmds.setMapFocusLevel
 				},
 				{

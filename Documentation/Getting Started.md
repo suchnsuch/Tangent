@@ -9,7 +9,7 @@ Tangent operates on a [[The Workspace|Workspace]], a local folder of files on yo
 
 Double bracket [[Wiki Links]] are the heart of Tangent. They let you easily connect different thoughts together. Notes are aware that other notes link to them; you can see all incoming links in a note's [[Backlinks]].
 
-The default view of your notes is the [[Thread View]]. As you follow links, the linked notes stack up to the right in a series of sliding panels. If you want to focus on just one note without loosing the context of the Thread, you can use one of the [[Focus Modes]] to zero in on a particular note. If you need a larger view of your thoughts, Tangent builds a [[Map View]] as you add and follow links in your workspace.
+The default view of your notes is the [[Thread View]]. As you follow links, the linked notes stack up to the right in a series of sliding panels. If you want to focus on just one note without loosing the context of the Thread, you can use one of the [[Focus Modes]] to zero in on a particular note. If you need a larger view of your thoughts, Tangent builds a [[Map View]] as you add and follow links in your workspace. Zoom out further and the [[Graph View]] shows how every note in your workspace connects.
 
 The [[Command Palette]] lets you search for notes (`Cmd/Ctrl+O`) and actions you can take on notes without (`Cmd/Ctrl+P`) needing to take your hands off of your keyboard.
 

@@ -152,6 +152,13 @@ export default class SetFocusLevelCommand extends WorkspaceCommand {
 				}
 			},
 			{
+				name: 'Show Graph View',
+				command: this,
+				context: {
+					targetFocusLevel: FocusLevel.Graph
+				}
+			},
+			{
 				name: 'Enter File Focus',
 				command: this,
 				context: {

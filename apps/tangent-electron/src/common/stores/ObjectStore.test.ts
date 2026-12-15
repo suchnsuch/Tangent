@@ -258,3 +258,15 @@ describe('Patching & non-writable stores', () => {
 		})
 	})
 })
+
+test('Loading an equal array again is not a change', () => {
+	const store = new ObjectStore() as any
+	store.list = new WritableStore([{ name: 'a' }])
+	store.setupObservables()
+
+	const list = store.list.value
+	expect(store.applyPatch({ list: [{ name: 'a' }] })).toBe(false)
+	expect(store.list.value).toBe(list)
+	expect(store.applyPatch({ list: [{ name: 'b' }] })).toBe(true)
+	expect(store.list.value).toEqual([{ name: 'b' }])
+})

@@ -1,6 +1,7 @@
 import Command from "./Command"
 import type { AnyCommandContext, CommandContext, CommandOptions } from "./Command"
 import type Workspace from "../Workspace"
+import type { TreeNode } from 'common/trees'
 
 export interface PaletteAction {
 	name: string,
@@ -61,5 +62,11 @@ export default abstract class WorkspaceCommand extends Command {
 
 	protected getDefaultPaletteContext(): CommandContext {
 		return {}
+	}
+
+	/** Whether a target is the workspace folder itself, which is never moved, duplicated or deleted */
+	protected isWorkspaceFolder(target: TreeNode | string) {
+		const root = this.workspace.directoryStore.files
+		return target === root || target === root.path
 	}
 }

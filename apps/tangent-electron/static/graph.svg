@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="graph" viewBox="0 0 32 32">
+	<line style="fill: none; stroke: var(--iconStroke, black); stroke-width: 2px;" x1="8.1" y1="8.9" x2="13.4" y2="14.1"/>
+	<line style="fill: none; stroke: var(--iconStroke, black); stroke-width: 2px;" x1="18.8" y1="15.3" x2="23.3" y2="11.2"/>
+	<line style="fill: none; stroke: var(--iconStroke, black); stroke-width: 2px;" x1="15.3" y1="19.5" x2="12.8" y2="23.6"/>
+	<line style="fill: none; stroke: var(--iconStroke, black); stroke-width: 2px;" x1="19.2" y1="18.1" x2="24.1" y2="21.4"/>
+	<line style="fill: none; stroke: var(--iconStroke, black); stroke-width: 2px;" x1="25.5" y1="12.2" x2="26.5" y2="19.4"/>
+	<circle style="stroke: var(--iconStroke, black); fill: none;" stroke-width="2" cx="6" cy="7" r="3"/>
+	<circle style="stroke: var(--iconStroke, black); fill: none;" stroke-width="2" cx="16" cy="16.5" r="3.5"/>
+	<circle style="stroke: var(--iconStroke, black); fill: none;" stroke-width="2" cx="25" cy="9" r="2.5"/>
+	<circle style="stroke: var(--iconStroke, black); fill: none;" stroke-width="2" cx="11" cy="26" r="2.5"/>
+	<circle style="stroke: var(--iconStroke, black); fill: none;" stroke-width="2" cx="26.5" cy="22.5" r="2.5"/>
+  </symbol>
+</svg>

@@ -8,6 +8,8 @@ Each [[Sessions|Session]] gets its own map, with the maps of previous sessions s
 
 You can pan and zoom the map view by scrolling, pinching, and clicking & dragging. These actions are configurable in the [[Maps|Maps settings]]. You can also press the `F` to focus on the currently selected node.
 
+Zooming out past the smallest map brings you to the [[Graph View]], which shows how every note in your workspace connects, not only the ones you have visited.
+
 # Thread Selection
 Nodes that are in your [[Thread View]] are given a colored border and displayed with thick connection lines. The current node is completely filled with color.
 

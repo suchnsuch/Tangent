@@ -289,5 +289,22 @@ describe('Extension auto inclusion', () => {
 			creationMode: 'createOrOpen'
 		})
 	})
-	
+
+	it('Resolves the workspace folder\'s own rule to the top folder', () => {
+		// The rule a folder offers when it has none of its own, for the workspace folder
+		expect(resolveContext({
+			rule: {
+				name: 'Note in "root"',
+				nameTemplate: '%name%',
+				folder: '',
+				mode: 'create',
+				contentTemplate: undefined,
+				description: undefined
+			},
+			extension: 'default-md'
+		}, directoryStore.files)).toMatchObject({
+			folderPath: '.'
+		})
+	})
+
 })

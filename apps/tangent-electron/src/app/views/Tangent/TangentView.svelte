@@ -2,7 +2,6 @@
 import { getContext } from 'svelte'
 import { fly } from 'svelte/transition'
 	
-import { clamp } from 'common/utils';
 import type { Workspace, Tangent } from 'app/model'
 import ThreadView from './ThreadView.svelte'
 import type { TreeNode } from 'common/trees'
@@ -11,12 +10,15 @@ import FocusLevelIcon from '../smart-icons/FocusLevelIcon.svelte';
 import { derived } from 'svelte/store';
 import { FocusLevel } from 'common/dataTypes/TangentInfo'
 import MapsView from './MapsView.svelte';
+import GraphView from './GraphView.svelte'
 import { SelfStore } from 'common/stores';
 
 export let tangent: Tangent
 $: focusLevel = tangent.focusLevel
 
 const workspace = getContext('workspace') as Workspace
+
+const { graph: fullScreenGraph } = workspace.viewState
 
 function createTitle(name: string) {
 	let result = workspace.directoryStore.files.name + ' – Tangent'
@@ -94,7 +96,7 @@ function onWheel(event: WheelEvent) {
 
 			// Use workspace command to invoke extra behavior
 			const currentFocusLevel = workspace.viewState.tangent.focusLevel.value
-			const nextFocusLevel = clamp(currentFocusLevel + focusChange, FocusLevel.Lowest, FocusLevel.Highest)
+			const nextFocusLevel = FocusLevel.zoomFocusLevel(currentFocusLevel, focusChange)
 			if (currentFocusLevel !== nextFocusLevel) {
 				workspace.commands.setFocusLevel.execute({
 					targetFocusLevel: nextFocusLevel
@@ -130,8 +132,13 @@ function onNavigate(data: NavigationData) {
 <main class="TangentView" on:wheel={onWheel}>
 {#if $focusLevel >= FocusLevel.Thread}
 	<ThreadView {tangent} {onNavigate} />
-{:else}
+{:else if $focusLevel === FocusLevel.Map}
 	<MapsView {tangent} />
+{:else if $fullScreenGraph}
+	<!-- Each graph state is its own lens, which a new view goes with -->
+	{#key $fullScreenGraph}
+		<GraphView graphState={$fullScreenGraph} open={target => onNavigate({ target, origin: 'current' })} />
+	{/key}
 {/if}
 
 {#if focusMessageTimeout}

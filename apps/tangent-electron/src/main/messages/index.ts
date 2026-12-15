@@ -16,6 +16,7 @@ import './queries'
 import './dictionary'
 import './themes'
 import './urlData'
+import './graph'
 import { FileSaveResult } from 'main/File'
 import { ClipboardItem } from 'electron'
 
@@ -318,7 +319,7 @@ ipcMain.handle('copy', async (event, filepath, newPath) => {
 
 	if (workspace && otherSpace) {
 		try {
-			await workspace.copy(filepath, newPath)
+			await workspace.copy(filepath, newPath, windowHandle)
 		}
 		catch (err) {
 			log.error(`Failed to copy ${filepath} to ${newPath}.`, err)
@@ -340,7 +341,7 @@ ipcMain.handle('delete', async (event, filepath) => {
 
 	if (workspace) {
 		try {
-			await workspace.delete(filepath)
+			await workspace.delete(filepath, windowHandle)
 		}
 		catch (err) {
 			log.error('Failed to delete', filepath, err)

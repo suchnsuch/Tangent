@@ -220,6 +220,14 @@ const bridge: WindowApi = {
 			return ipcRenderer.invoke('query', 'parse', queryString)
 		}
 	},
+	graph: {
+		loadLayout() {
+			return ipcRenderer.invoke('loadGraphLayout')
+		},
+		saveLayout(text) {
+			ipcRenderer.send('saveGraphLayout', text)
+		}
+	},
 	settings: {
 		patch(patch: any) {
 			ipcRenderer.send('patchGlobalSettings', patch)

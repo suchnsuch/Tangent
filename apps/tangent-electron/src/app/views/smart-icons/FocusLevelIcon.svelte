@@ -20,5 +20,7 @@ export let size = 24
 	<use href="thread.svg#thread" />
 {:else if focusLevel === FocusLevel.Map}
 	<use href="map.svg#map" />
+{:else if focusLevel === FocusLevel.Graph}
+	<use href="graph.svg#graph" />
 {/if}
 </svg>

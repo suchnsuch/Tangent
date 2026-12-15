@@ -22,6 +22,7 @@ import ModalStateView from 'app/modal/ModalStateView.svelte'
 import LeftSidebar from './LeftSidebar.svelte'
 import SvgIcon from './smart-icons/SVGIcon.svelte'
 import ThreadHistoryListView from './summaries/ThreadHistoryListView.svelte'
+import GraphFiltersButton from './Tangent/GraphFiltersButton.svelte'
 import { createCommandHandler } from 'app/model/commands/Command'
 import { shortcutDisplayString } from 'app/utils/shortcuts'
 
@@ -36,6 +37,8 @@ setContext('workspace', workspace)
 
 // svelte-ignore state_referenced_locally
 let focusLevel = workspace.viewState.tangent.focusLevel
+// svelte-ignore state_referenced_locally
+let fullScreenGraph = workspace.viewState.graph
 // svelte-ignore state_referenced_locally
 let targetFocusModeLevel = workspace.viewState.targetFocusModeLevel
 // svelte-ignore state_referenced_locally
@@ -171,6 +174,11 @@ function onWindowKeydown(event: KeyboardEvent) {
 			}
 			else if (fl === FocusLevel.Map) {
 				workspace.commands.setThreadFocusLevel.execute()
+				event.preventDefault()
+				return
+			}
+			else if (fl === FocusLevel.Graph) {
+				workspace.commands.setMapFocusLevel.execute()
 				event.preventDefault()
 				return
 			}
@@ -364,6 +372,16 @@ function onViewContextMenu(event: MouseEvent) {
 		>
 			<button class="subtle"
 				use:command={{
+					command: workspace.commands.setGraphFocusLevel,
+					context: {
+						toggle: false
+					},
+					labelAsTooltip: true
+				}}
+			><FocusLevelIcon focusLevel={FocusLevel.Graph}/></button>
+
+			<button class="subtle"
+				use:command={{
 					command: workspace.commands.setMapFocusLevel,
 					context: {
 						toggle: false
@@ -415,6 +433,10 @@ function onViewContextMenu(event: MouseEvent) {
 		</span>
 	</nav>
 	<nav class="buttonBar" slot="right" use:countPopUps={topBarPopupCount}>
+
+		{#if $focusLevel === FocusLevel.Graph && $fullScreenGraph}
+			<GraphFiltersButton graphState={$fullScreenGraph} />
+		{/if}
 
 		<PopUpButton
 			buttonClass="subtle"
