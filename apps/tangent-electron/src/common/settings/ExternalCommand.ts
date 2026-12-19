@@ -2,17 +2,21 @@ import { ObjectStore, type ObjectStoreOptions, WritableStore, ValidatingStore, r
 import Setting, { type SettingDefinition } from './Setting'
 
 
+export const currentFilePlaceHolder = '%file%'
+export const workspacePlaceHolder = '%workspace%'
+export const cursorPlaceHolder = '%cursor%'
+
 export const commandTemplates = [
 	{
-		text: '%cursor%',
+		text: cursorPlaceHolder,
 		description: 'Cursor position in note. Line,Col'
 	},
 	{
-		text: '%workspace%',
+		text: workspacePlaceHolder,
 		description: 'Current workspace path.'
 	},
 	{
-		text: '%file%',
+		text: currentFilePlaceHolder,
 		description: 'Current file path.'
 	},
 	// TODO {

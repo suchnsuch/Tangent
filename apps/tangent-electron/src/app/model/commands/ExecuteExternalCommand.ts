@@ -3,16 +3,16 @@ import type { CommandContext } from "./Command"
 import WorkspaceCommand from "./WorkspaceCommand"
 import ExecCommandDialog from '../../modal/ExecCommandDialog.svelte'
 import type ExternalCommand from "common/settings/ExternalCommand"
-import type { ExternalCommandDefinition } from "common/settings/ExternalCommand"
+import { currentFilePlaceHolder, type ExternalCommandDefinition } from "common/settings/ExternalCommand"
 import type { NoteViewState } from "../nodeViewStates"
 
 
 export function runExternalCommand(workspace: Workspace, command: ExternalCommandDefinition){
 	const currentViewState = workspace.viewState.tangent.getCurrentViewState()
 	const context = {
-		'file': currentViewState.node.path, 
+		'file': currentViewState?.node?.path, 
 		'workspace': workspace.viewState.directoryView.root.path,
-		'cursor': currentViewState.node.fileType == '.md' ? (currentViewState as NoteViewState).selection.value.join(',') : '-1,-1',
+		'cursor': currentViewState?.node?.fileType == '.md' ? (currentViewState as NoteViewState).selection.value.join(',') : '-1,-1',
 		// TODO add thread
 	}
 	workspace.api.os.execCLI(command.name, command.commandTemplate, context)
@@ -33,7 +33,10 @@ export default class ExecuteExternalCommand extends WorkspaceCommand {
 				if (command.shortcut.value === shortcut) {
 					if (context) context.command = command
 					if (this.canExecute(context)) {
-						return true
+						const hasFilePlaceholder = command.commandTemplate.value.includes(currentFilePlaceHolder)
+						if (!hasFilePlaceholder || hasFilePlaceholder && this.workspace.viewState.tangent.getCurrentViewState()) {
+							return true
+						}
 					}
 				}
 			}
