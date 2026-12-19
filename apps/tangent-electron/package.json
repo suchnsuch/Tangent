@@ -41,7 +41,6 @@
     "email": "taylorhadden@icloud.com"
   },
   "dependencies": {
-    "@ericcornelissen/lregexp": "^1.0.13",
     "@such-n-such/tangent-query-parser": "^0.1.0",
     "@typewriter/delta": "^1.0.2",
     "@typewriter/document": "file:../../lib/typewriter-document",
