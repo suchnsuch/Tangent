@@ -4,7 +4,6 @@ import { isMac } from 'common/platform'
 import type Workspace from 'app/model/Workspace'
 import type { UpdateMode } from 'app/model/UpdateState'
 import PopUpButton from 'app/utils/PopUpButton.svelte'
-import DocumentationLink from 'app/utils/DocumentationLink.svelte'
 
 import Appearance from './Appearance.svelte'
 import Attachments from './Attachments.svelte'

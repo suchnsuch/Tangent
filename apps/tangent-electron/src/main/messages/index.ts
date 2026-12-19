@@ -5,6 +5,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, shell } fr
 import { getDocumentationPath } from 'main/documentation'
 import { getWindowHandle, getWorkspace, validateWorkspaceForHandleFilepath, hasStartedWorkspaceShutdown, workspaceMap } from 'main/workspaces'
 import { spawn } from 'child_process'
+import { Shescape } from 'shescape'
 
 import type { CliResult, SelectPathOptions } from 'common/WindowApi'
 
@@ -18,6 +19,7 @@ import './dictionary'
 import './themes'
 import './urlData'
 import { FileSaveResult } from 'main/File'
+
 
 const log = Logger.get('messages')
 
