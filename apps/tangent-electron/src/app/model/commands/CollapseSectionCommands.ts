@@ -53,7 +53,7 @@ export class CollapseCurrentSectionCommand extends WorkspaceCommand {
 	}
 
 	getName() {
-		return 'Toggle Current Selection'
+		return 'Collapse or Expand Current Section'
 	}
 
 	getLabel(context?: WorkspaceCommandContext) {

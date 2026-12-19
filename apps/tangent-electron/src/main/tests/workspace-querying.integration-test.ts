@@ -11,10 +11,15 @@ import Workspace from '../Workspace'
 let workspace: Workspace = null
 let solveQuery: Indexer["solveQuery"] = null
 
+// The expected paths use '/', whatever separator the platform uses.
+function relativeNodePath(nodePath: string) {
+	return workspace.contentsStore.pathToRelativePath(nodePath).split(path.sep).join('/')
+}
+
 function resultToNodePaths(result: QueryResult) {
 	expect(result.errors).toBeUndefined()
 
-	return result.items?.map(i => workspace.contentsStore.pathToRelativePath(i.path))
+	return result.items?.map(i => relativeNodePath(i.path))
 }
 
 function resultsWithRelativePath(result: QueryResult) {
@@ -23,7 +28,7 @@ function resultsWithRelativePath(result: QueryResult) {
 	return result.items?.map(i => {
 		return {
 			...i,
-			path: workspace.contentsStore.pathToRelativePath(i.path)
+			path: relativeNodePath(i.path)
 		}
 	})
 }

@@ -49,7 +49,9 @@ export async function loadTreeFromPath(
 	if (stats.isDirectory()) {
 		item.fileType = 'folder'
 
-		let files = await fs.promises.readdir(filepath)
+		// readdir sorts by code unit on Linux and macOS, but Windows
+		// returns its own case-insensitive order. Sort so the tree is the same.
+		let files = (await fs.promises.readdir(filepath)).sort()
 
 		item.children = await Promise.all(files.map(async file => {
 			let childPath = path.join(filepath, file)
