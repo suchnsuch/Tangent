@@ -15,7 +15,7 @@ export function runExternalCommand(workspace: Workspace, command: ExternalComman
 		'cursor': currentViewState.node.fileType == '.md' ? (currentViewState as NoteViewState).selection.value.join(',') : '-1,-1',
 		// TODO add thread
 	}
-	workspace.api.os.execCLI(command.commandTemplate, context)
+	workspace.api.os.execCLI(command.name, command.commandTemplate, context)
 }
 
 interface ExecuteExternalCommandContext extends CommandContext {

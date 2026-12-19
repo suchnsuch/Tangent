@@ -120,7 +120,7 @@ export default interface WindowAPI {
 	}
 
 	os: {
-		execCLI(commandTemplate: string, context: {[key: string]: string}): Promise<CliResult>
+		execCLI(name: string, commandTemplate: string, context: {[key: string]: string}): Promise<CliResult>
 	},
 
 	edit: {

@@ -24,7 +24,7 @@ import { FileSaveResult } from 'main/File'
 const log = Logger.get('messages')
 
 
-ipcMain.handle('execCLI', async (event, commandTemplate: string, context: {[key: string]: string}) => {
+ipcMain.handle('execCLI', async (event, alias: string, commandTemplate: string, context: {[key: string]: string}) => {
 	const shellEscaper = new Shescape({flagProtection: true})
 	const windowHandle = getWindowHandle(event.sender)
 	const commandText = commandTemplate.replace(/%([^%]*?)%/g, (match, expr) => shellEscaper.escape(context[expr]))
@@ -37,16 +37,16 @@ ipcMain.handle('execCLI', async (event, commandTemplate: string, context: {[key:
 			shell: true
 		})
 		
-		const processTimeoutSec = 10
+		const expectedExecTimeSec = 15
         let timedOut = false
         let stdout = ''
         let stderr = ''
 		
         const timer = setTimeout(() => {
             timedOut = true
-            log.info(`Command execution is taking too long (>${processTimeoutSec}s).`)
-			windowHandle.postUserMessage('warning', `Command execution is taking too long (>${processTimeoutSec}s).`)
-        }, processTimeoutSec * 1000)
+            log.info(`Command execution is taking too long (>${expectedExecTimeSec}s).`)
+			windowHandle.postUserMessage('warning', 'Execution is still in progress', `Command "${alias}" has exceeded the expected execution time (${expectedExecTimeSec}s) but is still running. Execution will continue.`)
+        }, expectedExecTimeSec * 1000)
 
         child.stdout.on('data', (data) => {
             stdout += data.toString()
@@ -64,12 +64,19 @@ ipcMain.handle('execCLI', async (event, commandTemplate: string, context: {[key:
                 exitCode: code
             }
 			
-			const commandType =  code === 0 ? 'info' : 'warning'
-			const commandTitle = code === 0 ? 'Command Completed' : 'Command Failed'
-			const commandMsg  = code === 0 ? 'Successfully' : `With error code ${code}. See logs`
-			
-			windowHandle.postUserMessage(commandType, commandTitle, commandMsg)
-			
+			const commandType = code === 0
+				? 'info'
+				: 'warning'
+
+			const commandTitle = code === 0
+				? 'Command completed successfully'
+				: 'Command failed'
+
+			const commandMsg = code === 0
+				? `Command "${alias}" executed successfully.`
+				: `Command "${alias}" failed with exit code ${code}. See logs for details.`
+
+			windowHandle.postUserMessage(commandType, commandTitle, commandMsg);
 			log.info(`Process exited with code ${code}`, result)
             resolve(result)
         })

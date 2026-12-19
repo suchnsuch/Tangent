@@ -194,8 +194,8 @@ const bridge: WindowApi = {
 		},
 	},
 	os: {
-		execCLI(command, context) {
-			return ipcRenderer.invoke('execCLI', command, context)
+		execCLI(alias, command, context) {
+			return ipcRenderer.invoke('execCLI', alias, command, context)
 		},
 	},
 	edit: {
