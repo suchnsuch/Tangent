@@ -4,8 +4,8 @@ import { Workspace } from 'app/model'
 import PdfViewState from 'app/model/nodeViewStates/PdfViewState'
 import WorkspaceFileHeader from 'app/utils/WorkspaceFileHeader.svelte'
 
-import * as pdfjs from 'pdfjs-dist'
-import * as pdfviewer from 'pdfjs-dist/web/pdf_viewer.mjs'
+import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import { getPdfjs, getPdfViewer } from 'app/shim/pdf'
 import { resizeObserver } from 'app/utils/resizeObserver'
 import { scrollTo, startDrag } from 'app/utils'
 import { smoothScrollTime } from 'app/utils/style'
@@ -22,12 +22,15 @@ export let layout: 'fill' | 'auto' = 'fill'
 export let extraTop: number = 0
 export let extraBottom: number = 0
 
+export let onViewReady: () => void = null
+
 $: targetPage = state.targetPage
 
+let resizeContainer: HTMLElement
 let container: HTMLDivElement
 let viewerElement: HTMLDivElement
 
-let viewer: pdfviewer.PDFViewer = null
+let viewer: PDFViewer = null
 let zoom = state.zoom
 
 
@@ -45,8 +48,9 @@ function onWheel(event: WheelEvent) {
 	
 		viewer.updateScale({ drawingDelay, scaleFactor: newZoom/oldZoom, origin: relativeCursorPos })
 		$zoom = parseFloat(viewer._currentScaleValue)
+		if (layout === 'auto') matchSize()
 	}
-	else {
+	else if (layout === 'fill') {
 		event.preventDefault()
 		const dx = event.deltaX * (1 / $zoom)
 		const dy = event.deltaY * (1 / $zoom)
@@ -104,6 +108,8 @@ function setZoom(zoomValue: number | 'auto') {
 		})
 	}
 	$zoom = viewer.currentScale
+
+	if (layout === 'auto') matchSize()
 }
 
 function onZoomSet() {
@@ -115,17 +121,24 @@ function onZoomReset() {
 }
 
 async function doPDF() {
-	let pdf = await pdfjs.getDocument(state.file.cacheBustPath).promise
+	const [pdfjs, viewerModule] = await Promise.all([getPdfjs(), getPdfViewer()])
 
-	viewer = new pdfviewer.PDFViewer({
+	const pdf = await pdfjs.getDocument({
+		url: state.file.cacheBustPath
+	}).promise
+
+	viewer = new viewerModule.PDFViewer({
 		container,
 		viewer: viewerElement,
-		eventBus: new pdfviewer.EventBus()
+		eventBus: new viewerModule.EventBus()
 	})
 
 	viewer.setDocument(pdf)
 
 	onResize(null)
+	//if (layout === 'auto') matchSize()
+
+	if (onViewReady) onViewReady()
 }
 
 onDestroy(() => {
@@ -183,6 +196,13 @@ function onResize(resizeEntries: ResizeObserverEntry[]) {
 	}
 }
 
+function matchSize() {
+	if (resizeContainer && viewerElement) {
+		const rect = viewerElement.getBoundingClientRect()
+		resizeContainer.style.height = rect.height + 'px'
+	}
+}
+
 function onClick(event: MouseEvent) {
 	if (event.target instanceof HTMLAnchorElement) {
 		// Redirect links to the default application
@@ -215,7 +235,7 @@ function onClick(event: MouseEvent) {
 		{editable}
 	/>
 
-	<article use:resizeObserver={onResize}>
+	<article use:resizeObserver={layout === 'fill' ? onResize : null} bind:this={resizeContainer}>
 		<div class={["container pdfViewer", { canPan, 'panning': isPanning }]} bind:this={container}>
 			<!-- svelte-ignore a11y-click-events-have-key-events -->
 			<!-- svelte-ignore a11y-no-static-element-interactions -->
@@ -258,9 +278,13 @@ article {
 		position: absolute;
 		inset: 0;
 
-		overflow-y: visible;
-		overflow-x: auto;
+		min-height: 400px;
 
+		.layout-fill & {
+			overflow-y: visible;
+			overflow-x: auto;
+		}
+		
 		-webkit-user-select: text;
 		user-select: text;
 

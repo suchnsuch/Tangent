@@ -20,10 +20,7 @@ import { dropAllTooltips, tooltips } from './utils/tooltips'
 import Tooltip from './utils/Tooltip.svelte'
 import { setTLinkTooltipComponent } from './views/editors/NoteEditor/t-link'
 import TLinkTooltip from './views/editors/TLinkTooltip.svelte'
-import { updateMermaidStyle } from './style/mermaidStyle'
 
-// Doing this here so that mhchem is loaded
-import 'katex/contrib/mhchem/mhchem'
 import { setDefaultUseKeyCode } from './utils/shortcuts'
 
 let applicationState: 'initializing' | 'choosingWorkspace' | 'buildingWorkspace' | 'usingWorkspace' | 'error' = 'initializing'
@@ -51,14 +48,13 @@ let reselectionTimeout: number
 
 setContext('api', api)
 
+// This is deprecated. Remove in v0.14
 const osDarkMode = mediaQueryStore('(prefers-color-scheme: dark)')
 $: settingsMode = workspace?.settings.appearance
 $: {
 	const appearanceMode = (settingsMode != null && $settingsMode != 'system') ? $settingsMode : ($osDarkMode ? 'dark' : 'light')
 	document.body.classList.remove('light', 'dark')
 	document.body.classList.add(appearanceMode)
-
-	updateMermaidStyle(appearanceMode === 'dark')
 }
 
 $: linkCursor = workspace?.settings.linkCursor
@@ -152,7 +148,7 @@ $: {
 		style += `--scrollBarWidth: ${size}px;`
 	}
 
-	document.body.style.cssText = style
+	document.documentElement.style.cssText = style
 }
 
 window.addEventListener('beforeunload', () => {
@@ -294,6 +290,14 @@ function onFocusOut(event: AnnotatedFocusEvent) {
 	
 }
 
+// We only want to show focus highlights when we're in keyboard focus mode
+function onPointerDown(event: PointerEvent) {
+	document.documentElement.dataset['inputMode'] = 'pointer'
+}
+function onKeyDown(event: KeyboardEvent) {
+	document.documentElement.dataset['inputMode'] = 'keyboard'
+}
+
 // Do this so that child tooltips can have workspace context
 function tooltipContextInjection(injector) {
 	injector('workspace', workspace)
@@ -326,7 +330,13 @@ Below is a stack trace of the error. Please provide any additional details above
 <svelte:head>
 	<title>{title}</title>
 </svelte:head>
-<svelte:body on:focusin={onFocusIn} on:focusout={onFocusOut} on:contextmenu={dropAllTooltips} />
+<svelte:body
+	on:focusin={onFocusIn}
+	on:focusout={onFocusOut}
+	on:pointerdown={onPointerDown}
+	on:keydown={onKeyDown}
+	on:contextmenu={dropAllTooltips}
+/>
 
 {#if applicationState === 'initializing' && showLoading}
 	<div class="loading">

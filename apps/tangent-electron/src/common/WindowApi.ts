@@ -52,7 +52,11 @@ export default interface WindowAPI {
 	onMessage(handler: (message: UserMessage) => void)
 
 	window: {
-		close()
+		/**
+		 * Closes the current window.
+		 * @param options.canCloseLastWindow Whether closing is allowed when this is the last open window. Defaults to `true`.
+		 */
+		close(options?: { canCloseLastWindow?: boolean })
 		toggleMaximize()
 		minimize()
 		create()
@@ -86,6 +90,9 @@ export default interface WindowAPI {
 	}
 
 	file: {
+		/** Converts a workspace file path into a url the renderer can load. **/
+		getUrl(filepath: string, cacheBust?: Date | number | string): string
+
 		selectPath<T extends SelectPathOptions>(options: T): Promise<SelectPathResult<T>>
 		onTreeChange(handler: (change: TreeChange) => void)
 
