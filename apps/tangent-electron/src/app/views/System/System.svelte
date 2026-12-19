@@ -4,7 +4,6 @@ import { isMac } from 'common/platform'
 import type Workspace from 'app/model/Workspace'
 import type { UpdateMode } from 'app/model/UpdateState'
 import PopUpButton from 'app/utils/PopUpButton.svelte'
-import DocumentationLink from 'app/utils/DocumentationLink.svelte'
 
 import Appearance from './Appearance.svelte'
 import Attachments from './Attachments.svelte'
@@ -18,6 +17,8 @@ import Styles from './Styles.svelte'
 import Dictionary from './Dictionary.svelte'
 import Shortcuts from './Shortcuts.svelte'
 import Debug from './Debug.svelte'
+import DocumentationLink from 'app/utils/DocumentationLink.svelte'
+import ExternalCommands from './ExternalCommands.svelte'
 
 let {
 	detailsOpen = $bindable(false)
@@ -77,6 +78,10 @@ const menus = [
 	{
 		name: 'Custom Styles',
 		component: Styles
+	},
+	{
+		name: 'External Commands',
+		component: ExternalCommands
 	},
 	{
 		name: 'Dictionary',

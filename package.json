@@ -25,5 +25,8 @@
 		"rollup-plugin-visualizer": "^7.1.1",
 		"typescript": "^6.0.3",
 		"vitest": "^5.0.5"
+	},
+	"dependencies": {
+		"shescape": "^3.1.0"
 	}
 }
