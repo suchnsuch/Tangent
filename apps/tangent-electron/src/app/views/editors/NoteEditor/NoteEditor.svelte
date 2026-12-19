@@ -658,6 +658,8 @@ function onEditorChange(changeEvent: EditorChangeEvent) {
 		if (changeEvent.changedLines?.length > 0) {
 			// Only push updates to the note when real changes occur
 			note.lines = editor.doc.lines
+			// We don't want to change selection or scroll due to annotations when updating
+			ignoreNextAnnotationUpdate = true
 		}
 
 		if (changeEvent.change?.delta?.ops.length > 0 && note.meta?.virtual) {
@@ -1145,17 +1147,23 @@ function onContextMenu(event: MouseEvent) {
 
 			if (typeof resolution === 'string') {
 				// Will need to handle this with the native system
-				menu.push({
-					label: `Open "${linkInfo.href}"`,
-					accelerator: 'CommandOrControl+Enter',
-					toolTip: 'Opens the linked item in the default app',
-					click: () => {
-						if (onNavigate) onNavigate({
-							link: linkInfo,
-							origin: note
-						})
+				menu.push(
+					{
+						label: `Open "${linkInfo.href}"`,
+						accelerator: 'CommandOrControl+Enter',
+						toolTip: 'Opens the linked item in the default app',
+						click: () => {
+							if (onNavigate) onNavigate({
+								link: linkInfo,
+								origin: note
+							})
+						}
+					},
+					{
+						command: workspace.commands.openInFileBrowser,
+						commandContext: { target: resolution }
 					}
-				})
+				)
 			}
 			else if (!Array.isArray(resolution)) {
 				// Tangent knows what this is
@@ -1224,6 +1232,20 @@ function onContextMenu(event: MouseEvent) {
 						})
 					}
 				}
+
+				menu.push(
+					{ type: 'separator' },
+					{
+						label: 'Open in Default Application',
+						click() {
+							workspace.api.file.openPath(resolution.path)
+						}
+					},
+					{
+						command: workspace.commands.openInFileBrowser,
+						commandContext: { target: resolution }
+					}
+				)
 			}
 		}
 		else if (linkState === 'untracked') {
