@@ -216,7 +216,7 @@ function onDropRoot(event: DragEvent) {
 				<button
 					class:active={tab.key === $currentTab}
 					onclick={e => $currentTab = tab.key}
-					use:tooltip={"Shows {tab.name}"}
+					use:tooltip={`Shows ${tab.name}`}
 				>
 					<SvgIcon ref={tab.icon} />
 					<span class="name">
