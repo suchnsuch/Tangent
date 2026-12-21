@@ -563,6 +563,11 @@ article.note {
 		color: var(--codeColor);
 	}
 
+	t-math {
+		// Fixes an issue where the shadow-dom inline math broke using the up & down arrow keys to move to lower lines.
+		display: contents;
+	}
+
 	t-math[block] {
 		display: block;
 		margin-top: .5em;
