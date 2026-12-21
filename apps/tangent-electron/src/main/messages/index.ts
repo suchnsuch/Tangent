@@ -27,7 +27,7 @@ const log = Logger.get('messages')
 ipcMain.handle('execCLI', async (event, alias: string, commandTemplate: string, context: {[key: string]: string}) => {
 	const shellEscaper = new Shescape({flagProtection: true})
 	const windowHandle = getWindowHandle(event.sender)
-	const commandText = commandTemplate.replace(/%([^%]*?)%/g, (match, expr) => shellEscaper.escape(context[expr]))
+	const commandText = commandTemplate.replace(/%([^%]*?)%/g, (match, expr) => shellEscaper.quote(context[expr]))
 	
 	return new Promise((resolve) => {
 		log.info("Executing CLI command: ", commandText)
