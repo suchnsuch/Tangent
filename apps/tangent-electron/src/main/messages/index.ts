@@ -23,11 +23,22 @@ import { FileSaveResult } from 'main/File'
 
 const log = Logger.get('messages')
 
-
 ipcMain.handle('execCLI', async (event, alias: string, commandTemplate: string, context: {[key: string]: string}) => {
 	const shellEscaper = new Shescape({flagProtection: true})
 	const windowHandle = getWindowHandle(event.sender)
-	const commandText = commandTemplate.replace(/%([^%]*?)%/g, (match, expr) => shellEscaper.quote(context[expr]))
+	const replaceFailures = []
+	const commandText = commandTemplate.replace(/%([^% ]*?)%/g, (match, expr) => {
+		try {
+			return shellEscaper.quote(context[expr])
+		} catch (error) {
+			replaceFailures.push(expr)
+			return ''
+		}
+	})
+	if (replaceFailures.length) {
+		windowHandle.postUserMessage('error', 'Command Failed', `Failed to quote: ${replaceFailures.join(', ')}`)
+		return
+	}
 	
 	return new Promise((resolve) => {
 		log.info("Executing CLI command: ", commandText)
