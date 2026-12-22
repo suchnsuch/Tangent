@@ -13,16 +13,21 @@ function boldAndInlineFormatting(char: string, count: number) {
 	switch (count) {
 		case 1:
 			format = italic_formatting
+			break
 		case 2:
 			format = bold_formatting
+			break
 		case 3:
 			format = italic_and_bold_formatting
+			break
 	}
 	switch (char) {
 		case '*':
 			token = 'star'
+			break
 		case '_':
 			token = 'underline'
+			break
 	}
 	return {...format, token}
 }
