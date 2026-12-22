@@ -296,7 +296,7 @@ export function resolveLink(store: DefaultIndexStore, link: HrefFormedLink): Tre
 		case 'raw':
 			return store.get(link.href) || link.href
 		case 'wiki':
-			const validatedHref = validatePath(link.href)
+			const validatedHref = validatePath(link.href, undefined, true)
 			if (!validatedHref) {
 				if (link.href === '' && link.from && link.content_id) {
 					// This is a local content_id link
@@ -306,15 +306,10 @@ export function resolveLink(store: DefaultIndexStore, link: HrefFormedLink): Tre
 				console.warn('Invalid href', link)
 				return
 			}
-			const findMatches = (href: string) => store.getMatchesForPath(href, {
+			return store.getMatchesForPath(validatedHref, {
 				bestOnly: true,
 				root: store.files
 			})
-			const exactMatches = findMatches(link.href)
-			if (validatedHref === link.href || !Array.isArray(exactMatches) || exactMatches.length) {
-				return exactMatches
-			}
-			return findMatches(validatedHref)
 		case 'md':
 			if (isExternalLink(link.href)) {
 				return link.href

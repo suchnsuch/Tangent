@@ -440,7 +440,7 @@ export default class Workspace {
 				}
 
 				// Make a virtual file
-				let href = validatePath(link.href)
+				let href = validatePath(link.href, undefined, true)
 				if (!href) {
 					return null
 				}
