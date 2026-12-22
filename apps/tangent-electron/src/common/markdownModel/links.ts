@@ -306,10 +306,15 @@ export function resolveLink(store: DefaultIndexStore, link: HrefFormedLink): Tre
 				console.warn('Invalid href', link)
 				return
 			}
-			return store.getMatchesForPath(validatedHref, {
+			const findMatches = (href: string) => store.getMatchesForPath(href, {
 				bestOnly: true,
 				root: store.files
 			})
+			const exactMatches = findMatches(link.href)
+			if (validatedHref === link.href || !Array.isArray(exactMatches) || exactMatches.length) {
+				return exactMatches
+			}
+			return findMatches(validatedHref)
 		case 'md':
 			if (isExternalLink(link.href)) {
 				return link.href

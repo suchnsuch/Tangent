@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { StructureType } from 'common/indexing/indexTypes'
-import { createContentIdMatcher, getMediaCustomizationsFromText, linkTextFromLink, matchMarkdownLink, matchWikiLink } from './links'
+import IndexTreeStore from 'common/indexing/IndexTreeStore'
+import type { TreeNode } from 'common/trees'
+import { createContentIdMatcher, getMediaCustomizationsFromText, linkTextFromLink, matchMarkdownLink, matchWikiLink, resolveLink } from './links'
 import { safeHeaderLine } from './header'
 
 describe('Wiki Links', () => {
@@ -357,6 +359,63 @@ describe('Markdown Links', () => {
 			form: 'md',
 			href: 'http://foo.com',
 		})
+	})
+})
+
+describe('Resolving Wiki Links', () => {
+	const files: TreeNode = {
+		name: 'root',
+		path: 'some/root',
+		fileType: 'folder',
+		children: [
+			{
+				name: 'Folder',
+				path: 'some/root/Folder',
+				fileType: 'folder',
+				children: [
+					{
+						name: 'Ends with a period.',
+						path: 'some/root/Folder/Ends with a period..md',
+						fileType: '.md'
+					}
+				]
+			},
+			{
+				name: 'Both',
+				path: 'some/root/Both.md',
+				fileType: '.md'
+			},
+			{
+				name: 'Both.',
+				path: 'some/root/Both..md',
+				fileType: '.md'
+			},
+			{
+				name: 'What now?',
+				path: 'some/root/What now?.md',
+				fileType: '.md'
+			}
+		]
+	}
+	const store = new IndexTreeStore({
+		files,
+		tags: { name: 'tags', names: [], path: '#', fileType: 'folder', children: [] }
+	})
+	const [folder, both, bothWithPeriod, whatNow] = files.children
+
+	it('Finds names with characters that are cleaned from new files', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'Ends with a period.' })).toBe(folder.children[0])
+		expect(resolveLink(store, { form: 'wiki', href: 'Folder/Ends with a period.' })).toBe(folder.children[0])
+		expect(resolveLink(store, { form: 'wiki', href: 'What now?' })).toBe(whatNow)
+	})
+
+	it('Prefers the exact name over the cleaned name', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'Both.' })).toBe(bothWithPeriod)
+		expect(resolveLink(store, { form: 'wiki', href: 'Both' })).toBe(both)
+	})
+
+	it('Falls back to the cleaned name', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'Both?' })).toBe(both)
 	})
 })
 
