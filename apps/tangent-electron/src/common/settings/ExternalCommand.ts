@@ -9,7 +9,7 @@ export const cursorPlaceHolder = '%cursor%'
 export const commandTemplates = [
 	{
 		text: cursorPlaceHolder,
-		description: 'Cursor position in note. Line,Col'
+		description: 'Cursor position in note. head,tail'
 	},
 	{
 		text: workspacePlaceHolder,
