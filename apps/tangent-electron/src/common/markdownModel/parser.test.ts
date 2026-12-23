@@ -293,16 +293,19 @@ End`
 				'Some not ',
 				'_', {
 					italic: true,
+					token: 'underline',
 					hidden: true,
 					hiddenGroup: true,
 					start: true
 				},
 				'math$', {
 					hiddenGroup: true,
-					italic: true
+					italic: true,
+					token: 'underline'
 				},
 				'_', {
 					italic: true,
+					token: 'underline',
 					hidden: true,
 					hiddenGroup: true,
 					end: true
