@@ -39,3 +39,18 @@ test('File path validation', () => {
 	expect(validatePath('path/aux/with invalid folder')).toEqual(false)
 
 })
+
+test('File path validation without an extension', () => {
+	expect(validatePath('ends with a period.')).toEqual('ends with a period')
+	expect(validatePath('ends with a period.', undefined, true)).toEqual('ends with a period.')
+	expect(validatePath('folder/and so on...', undefined, true)).toEqual('folder/and so on...')
+	expect(validatePath('period and space. ', undefined, true)).toEqual('period and space.')
+
+	// Folders never have an extension
+	expect(validatePath('folder./file.', undefined, true)).toEqual('folder/file.')
+	expect(validatePath('folder./', undefined, true)).toEqual('folder/')
+
+	expect(validatePath('what now?', undefined, true)).toEqual('what now')
+	expect(validatePath('aux.', undefined, true)).toEqual(false)
+	expect(validatePath('.', undefined, true)).toEqual(false)
+})

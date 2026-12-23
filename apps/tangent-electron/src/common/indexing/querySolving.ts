@@ -221,7 +221,7 @@ export async function solveQuery(query: Query, interop: QuerySolverInterop): Pro
 	}
 
 	function getReferenceFromClause(clause: PartialClauseReference) {
-		const validatedReference = validatePath(clause.reference)
+		const validatedReference = validatePath(clause.reference, undefined, true)
 		if (validatedReference === false) {
 			errors.push({
 				start: 0, end: 0, // TODO: Real numbers

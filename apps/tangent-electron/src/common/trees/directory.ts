@@ -278,8 +278,9 @@ export type PathValidationMessages = ({
 const illegalCharacterToBlankMatch = /[<>:"?*]+/g
 const illegalCharacterToSpaceMatch = /[\/\\\|\n\r]+/g
 const endingCharacterMatch = /[\. ]$/
+const onlyEndingCharactersMatch = /^[\. ]*$/
 const reservedNames = /^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\..*)?$/i
-export function validateFileSegment(segment: string, messages?: PathValidationMessages): string | false {
+export function validateFileSegment(segment: string, messages?: PathValidationMessages, allowEndingPeriod = false): string | false {
 	if (segment === null || segment === undefined) {
 		messages?.push({
 			level: 'error',
@@ -304,7 +305,8 @@ export function validateFileSegment(segment: string, messages?: PathValidationMe
 		})
 	}
 
-	const cleanedEndingChars = cleanedSpaceChars.replace(endingCharacterMatch, '')
+	const keepEnding = allowEndingPeriod && !onlyEndingCharactersMatch.test(cleanedSpaceChars)
+	const cleanedEndingChars = keepEnding ? cleanedSpaceChars : cleanedSpaceChars.replace(endingCharacterMatch, '')
 	if (messages && cleanedEndingChars !== cleanedSpaceChars) {
 		messages.push({
 			level: 'warning',
@@ -336,9 +338,11 @@ export function validateFileSegment(segment: string, messages?: PathValidationMe
  * Validates a path, removing invalid characters if possible.
  * @param path The path to validate
  * @param messages If present, error messages will be pushed out.
+ * @param mayOmitExtension If true, the path may be missing its file extension (e.g. a wiki link).
+ * 		A period at the end is kept, as it won't be the end of the actual file name.
  * @returns The path if it is valid, a cleaned path if it is cleanable, or false if it cannot be cleaned.
  */
-export function validatePath(path: string, messages?: PathValidationMessages): string | false {
+export function validatePath(path: string, messages?: PathValidationMessages, mayOmitExtension = false): string | false {
 
 	if (!path) {
 		messages?.push({
@@ -363,7 +367,8 @@ export function validatePath(path: string, messages?: PathValidationMessages): s
 	const start = slashStart ? 1 : 0
 	const end = segments.length - (slashEnd ? 1 : 0)
 	for (let i = start; i < end; i++) {
-		const cleaned = validateFileSegment(segments[i], messages)
+		const isFileName = i === segments.length - 1
+		const cleaned = validateFileSegment(segments[i], messages, mayOmitExtension && isFileName)
 		if (cleaned === false) return false
 		segments[i] = cleaned
 		if (cleaned === '') {

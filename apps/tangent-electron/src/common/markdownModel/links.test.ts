@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { StructureType } from 'common/indexing/indexTypes'
-import { createContentIdMatcher, getMediaCustomizationsFromText, linkTextFromLink, matchMarkdownLink, matchWikiLink } from './links'
+import IndexTreeStore from 'common/indexing/IndexTreeStore'
+import type { TreeNode } from 'common/trees'
+import { createContentIdMatcher, getMediaCustomizationsFromText, linkTextFromLink, matchMarkdownLink, matchWikiLink, resolveLink } from './links'
 import { safeHeaderLine } from './header'
 
 describe('Wiki Links', () => {
@@ -357,6 +359,64 @@ describe('Markdown Links', () => {
 			form: 'md',
 			href: 'http://foo.com',
 		})
+	})
+})
+
+describe('Resolving Wiki Links', () => {
+	const files: TreeNode = {
+		name: 'root',
+		path: 'some/root',
+		fileType: 'folder',
+		children: [
+			{
+				name: 'Folder',
+				path: 'some/root/Folder',
+				fileType: 'folder',
+				children: [
+					{
+						name: 'Ends with a period.',
+						path: 'some/root/Folder/Ends with a period..md',
+						fileType: '.md'
+					}
+				]
+			},
+			{
+				name: 'Both',
+				path: 'some/root/Both.md',
+				fileType: '.md'
+			},
+			{
+				name: 'Both.',
+				path: 'some/root/Both..md',
+				fileType: '.md'
+			},
+			{
+				name: 'No period',
+				path: 'some/root/No period.md',
+				fileType: '.md'
+			}
+		]
+	}
+	const store = new IndexTreeStore({
+		files,
+		tags: { name: 'tags', names: [], path: '#', fileType: 'folder', children: [] }
+	})
+	const [folder, both, bothWithPeriod, noPeriod] = files.children
+
+	it('Finds names that end in a period', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'Ends with a period.' })).toBe(folder.children[0])
+		expect(resolveLink(store, { form: 'wiki', href: 'Folder/Ends with a period.' })).toBe(folder.children[0])
+	})
+
+	it('Does not mix up names with and without a period at the end', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'Both' })).toBe(both)
+		expect(resolveLink(store, { form: 'wiki', href: 'Both.' })).toBe(bothWithPeriod)
+		expect(resolveLink(store, { form: 'wiki', href: 'No period.' })).toEqual([])
+		expect(resolveLink(store, { form: 'wiki', href: 'Ends with a period' })).toEqual([])
+	})
+
+	it('Still cleans other characters', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'No period?' })).toBe(noPeriod)
 	})
 })
 
