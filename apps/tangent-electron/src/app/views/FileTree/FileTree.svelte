@@ -362,7 +362,19 @@ function onKeydown(event: KeyboardEvent, item: TreeNode) {
 	const target = event.target as HTMLElement
 	const isOpen = directoryView.isItemOpen(item)
 
-	if (index > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowLeft' && !isOpen)) {
+	if (index > 0 && event.key === 'ArrowLeft' && !isOpen) {
+		const parent = directoryView.store.getParent(item)
+		if (parent) {
+			const parentElement = container.querySelector('.' + itemIdClass(parent as WorkspaceTreeNode))
+			if (parentElement instanceof HTMLElement) {
+				parentElement.focus()
+				event.preventDefault()
+				return
+			}
+		}
+	}
+
+	if (index > 0 && event.key === 'ArrowUp') {
 		const previous = isModKey(event) ? target.parentElement.firstElementChild : target.previousElementSibling
 		if (previous instanceof HTMLElement) {
 			previous.focus()
@@ -379,7 +391,7 @@ function onKeydown(event: KeyboardEvent, item: TreeNode) {
 		}
 	}
 
-	if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+	if (event.key === 'ArrowLeft' && isOpen || event.key === 'ArrowRight' && !isOpen) {
 		directoryView.toggleOpen(item)
 		event.preventDefault()
 		return
