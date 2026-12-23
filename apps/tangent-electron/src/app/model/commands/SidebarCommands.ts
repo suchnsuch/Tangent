@@ -5,7 +5,7 @@ import WorkspaceCommand from './WorkspaceCommand'
 import { segment } from 'common/paths'
 import scrollTo from 'app/utils/scrollto'
 import { focusLeftSidebar, getLeftSidebarElement } from 'app/utils/selection'
-import { itemIdClass } from 'app/views/FileTree/fileTree'
+import { findHierarchy, itemIdClass } from 'app/views/FileTree/fileTree'
 import Tag from '../Tag'
 import type DirectoryView from '../directoryView'
 import { SidebarMode } from 'common/SidebarState'
@@ -66,18 +66,6 @@ export class DeleteSidebarItem extends SidebarCommand {
 	getLabel(context?: CommandContext) {
 		return 'Delete Sidebar Item'
 	}
-}
-
-function findHierarchy(node: TreeNode, names: string[]) {
-	const path = []
-
-	for (const name of names) {
-		node = node?.children?.find(c => (c.name + (c.fileType == '.md' ? c.fileType : '')) === name)
-		if (!node) break // just a safe guard
-		path.push(node)
-	}
-
-	return path
 }
 
 export class FocusSidebarItem extends WorkspaceCommand {

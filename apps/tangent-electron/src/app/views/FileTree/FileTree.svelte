@@ -18,8 +18,10 @@ import { queryFileType } from 'common/dataTypes/QueryInfo'
 import NodeIcon from '../smart-icons/NodeIcon.svelte'
 import NodeTooltip from '../node-views/NodeTooltip.svelte'
 import { EmbedFile } from 'app/model'
-import { itemIdClass } from './fileTree'
 import { releaseAutoFocusLock, takeAutoFocusLock } from 'app/utils/focus'
+import { segment } from 'common/paths'
+import { scrollTo } from 'app/utils'
+import { findHierarchy } from './fileTree'
 
 let workspace = getContext('workspace') as Workspace
 
@@ -74,6 +76,10 @@ function itemClass(item: TreeNode) {
 	}
 
 	return result
+}
+
+function itemIdClass(item: WorkspaceTreeNode) {
+	return 'Item_' + item.localId
 }
 
 function itemChildrenClass(item: WorkspaceTreeNode) {
@@ -362,25 +368,17 @@ function onKeydown(event: KeyboardEvent, item: TreeNode) {
 	const target = event.target as HTMLElement
 	const isOpen = directoryView.isItemOpen(item)
 
-	if (index > 0 && event.key === 'ArrowLeft' && !isOpen) {
-		const parent = directoryView.store.getParent(item)
-		if (parent) {
-			const parentElement = container.querySelector('.' + itemIdClass(parent as WorkspaceTreeNode))
-			if (parentElement instanceof HTMLElement) {
-				parentElement.focus()
-				event.preventDefault()
-				return
-			}
-		}
-	}
-
-	if (index > 0 && event.key === 'ArrowUp') {
+	function focusPrevious(){
 		const previous = isModKey(event) ? target.parentElement.firstElementChild : target.previousElementSibling
 		if (previous instanceof HTMLElement) {
 			previous.focus()
 			event.preventDefault()
 			return
 		}
+	}
+
+	if (index > 0 && event.key === 'ArrowUp') {
+		focusPrevious()
 	}
 	if (index < visibleItems.length - 1 && (event.key === 'ArrowDown' || event.key === 'ArrowRight' && isOpen)) {
 		const next = isModKey(event) ? target.parentElement.lastElementChild : target.nextElementSibling
@@ -391,7 +389,25 @@ function onKeydown(event: KeyboardEvent, item: TreeNode) {
 		}
 	}
 
-	if (event.key === 'ArrowLeft' && isOpen || event.key === 'ArrowRight' && !isOpen) {
+	if (event.key === 'ArrowLeft'){
+		const relPath = workspace.directoryStore.pathToRelativePath(item.path) || ''
+		const segments = segment(relPath)
+		const items = findHierarchy(directoryView.root, segments)
+		const parent = items.at(-2)
+		if (isOpen){
+			directoryView.toggleOpen(items.at(-1))
+		} else if (parent) {
+			const target = container.querySelector('.' + itemIdClass(parent)) as HTMLElement
+			if (target){
+				target.focus()
+				scrollTo({ container, target, modeY: 'center' })
+			} 
+			else { // the parent directory hasn't been rendered (in case the file tree has too many items)
+				focusPrevious()
+			}
+		}
+	}
+	if(event.key === 'ArrowRight') {
 		directoryView.toggleOpen(item)
 		event.preventDefault()
 		return
