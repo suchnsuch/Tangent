@@ -21,7 +21,7 @@ import { EmbedFile } from 'app/model'
 import { releaseAutoFocusLock, takeAutoFocusLock } from 'app/utils/focus'
 import { segment } from 'common/paths'
 import { scrollTo } from 'app/utils'
-import { findHierarchy } from './fileTree'
+import { findHierarchy, itemIdClass } from './fileTree'
 
 let workspace = getContext('workspace') as Workspace
 
@@ -76,10 +76,6 @@ function itemClass(item: TreeNode) {
 	}
 
 	return result
-}
-
-function itemIdClass(item: WorkspaceTreeNode) {
-	return 'Item_' + item.localId
 }
 
 function itemChildrenClass(item: WorkspaceTreeNode) {
