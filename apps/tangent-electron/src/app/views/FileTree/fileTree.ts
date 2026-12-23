@@ -5,15 +5,15 @@ export function itemIdClass(item: WorkspaceTreeNode) {
 	return 'Item_' + item.localId
 }
 
-export function findHierarchy(node: TreeNode, names: string[]) {
-	const path = []
-
-	for (const name of names) {
+export function findHierarchy(root: TreeNode, path: string[]) {
+	const hierarchy = []
+	let node = root
+	for (const name of path) {
 		node = node?.children?.find(c => (c.name + (c.fileType == '.md' ? c.fileType : '')) === name)
 		if (!node) break // just a safe guard
-		path.push(node)
+		hierarchy.push(node)
 	}
 
-	return path
+	return hierarchy
 }
 
