@@ -410,8 +410,9 @@ export default class Indexer {
 	 * Also updates all links that need to become more specific due to name collisions.
 	 * @param seedNode The node that is renamed
 	 * @param oldPath The node's path prior to being renamed
+	 * @param updateText Whether the text of linking files may be rewritten
 	 */
-	async handleNodeRename(seedNode: TreeNode, oldPath?: string) {
+	async handleNodeRename(seedNode: TreeNode, oldPath?: string, updateText = true) {
 		if (seedNode.fileType !== 'folder' && !this.isIndexableFile(seedNode)) return
 
 		const linkedNodes: Map<string, LinkConfirmation> = new Map()
@@ -464,9 +465,11 @@ export default class Indexer {
 				if (node.meta?.virtual) {
 					const virtualNode = node
 					
-					if (virtualNode.meta.inLinks) {
+					if (virtualNode.meta.inLinks?.length) {
 						for (let i = 0; i < virtualNode.meta.inLinks.length; i++) {
 							const link = virtualNode.meta.inLinks[i]
+							// Markdown links are relative and only ever match the exact path
+							if (link.form === 'md') continue
 
 							const unvirtualResult = this.store.getMatchesForPath(link.href, {
 								bestOnly: true,
@@ -556,7 +559,7 @@ export default class Indexer {
 
 		await Promise.all(mapIterator(affectedNodes, node => {
 			// Moving virtual links should never update referenced text
-			return this.confirmLinks(node, linkedNodes, !seedNode.meta?.virtual)
+			return this.confirmLinks(node, linkedNodes, updateText && !seedNode.meta?.virtual)
 		}))
 	}
 

@@ -1033,6 +1033,8 @@ export default class Workspace {
 				}
 			}
 
+			const newFiles: TreeNode[] = []
+
 			// There are new nodes here, bring them in
 			let newNode = this.contentsStore.integrate(newTree, (existing, incoming) => {
 				if (existing) {
@@ -1055,7 +1057,11 @@ export default class Workspace {
 				}
 				else {
 					ioLog.info(chalk.green('Node Added'), chalk.grey(realpath))
-					return this.nodeConstructor(incoming)
+					const node = this.nodeConstructor(incoming)
+					if (node && node.fileType !== 'folder') {
+						newFiles.push(node)
+					}
+					return node
 				}
 			})
 
@@ -1074,6 +1080,12 @@ export default class Workspace {
 
 			// Notify observers of the new content
 			this.sendTreeChange(change)
+
+			for (const file of newFiles) {
+				// Take over links from any virtual file this one replaces.
+				// Leave text alone; other files may also be changing on disk.
+				asyncHandles.push(this.indexer.handleNodeRename(file, undefined, false))
+			}
 
 			for (const n of change.added) {
 				if (this.indexer.isParseableFile(n)) {
