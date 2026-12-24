@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="filter" viewBox="0 0 32 32">
+	<path style="fill: none; stroke: var(--iconStroke, black); stroke-width: 2px; stroke-linejoin: round;" d="M5,7 H27 L18.5,17 V25 L13.5,27 V17 Z"/>
+  </symbol>
+</svg>

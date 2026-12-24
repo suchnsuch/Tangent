@@ -203,13 +203,16 @@ function onDropRoot(event: DragEvent) {
 		ondragleave={onDragLeaveRoot}
 		ondrop={onDropRoot}
 	>
-		<div
-			class="workspace-name"
-			use:tooltip={workspace.directoryStore.files.path}
+		<button
+			class="workspace-name subtle"
+			use:command={{
+				command: workspace.commands.showWorkspace,
+				tooltip: workspace.directoryStore.files.path
+			}}
 			oncontextmenu={onWorkspaceNameContextMenu}
 		>
 			{workspace.directoryStore.files.name}
-		</div>
+		</button>
 		<span class="spacer"></span>
 		<div class="tabs buttonBar buttonGroup">
 			{#each tabs as tab}

@@ -11,3 +11,4 @@ Set Lenses are available when looking at [[Sets]]. These lenses include:
 * The [[List Lens]]
 * The [[Feed Lens]]
 * The [[Page Lens]]
+* The [[Graph Lens]]

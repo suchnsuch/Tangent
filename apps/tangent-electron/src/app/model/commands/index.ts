@@ -13,10 +13,15 @@ import type WorkspaceCommand from './WorkspaceCommand'
 import MoveFileCommand from './MoveFileCommand'
 import DeleteNodeCommand from './DeleteNode'
 import SetFocusLevelCommand from './SetFocusLevel'
+import UpdateGraphCommand from './UpdateGraph'
+import FitGraphCommand from './FitGraph'
+import ReorganizeGraphCommand from './ReorganizeGraph'
+import SearchGraphCommand from './SearchGraph'
 import ToggleFocusModeCommand from './ToggleFocusMode'
 import OpenPreferencesCommand from './OpenPreferences'
 import OpenLogsCommand from './OpenLogs'
 import OpenWorkspaceCommand from './OpenWorkspace'
+import ShowWorkspaceCommand from './ShowWorkspace'
 import ZoomCommand from './Zoom'
 import SaveCurrentFileCommand from './SaveCurrentFile'
 import { FloatWindowCommand, FullscreenWindowCommand } from './WindowCommands'
@@ -74,6 +79,7 @@ function createAllCommands(workspace: Workspace) {
 	return {
 
 		openWorkspace: new OpenWorkspaceCommand(workspace),
+		showWorkspace: new ShowWorkspaceCommand(workspace),
 
 		toggleLeftSidebar: new ToggleSidebarCommand(workspace),
 		openPreferences: new OpenPreferencesCommand(workspace),
@@ -150,6 +156,16 @@ function createAllCommands(workspace: Workspace) {
 			toggle: true,
 			shortcut: 'Mod+G'
 		}),
+		setGraphFocusLevel: new SetFocusLevelCommand(workspace, {
+			targetFocusLevel: FocusLevel.Graph,
+			toggle: true,
+			shortcut: 'Mod+Shift+G'
+		}),
+		updateGraph: new UpdateGraphCommand(workspace, { shortcut: 'Mod+Shift+U' }),
+		fitGraph: new FitGraphCommand(workspace),
+		reorganizeGraph: new ReorganizeGraphCommand(workspace),
+		// Shares Mod+F with Search Note, which only runs in a note
+		searchGraph: new SearchGraphCommand(workspace, { shortcut: 'Mod+F' }),
 		setThreadFocusLevel: new SetFocusLevelCommand(workspace, {
 			targetFocusLevel: FocusLevel.Thread
 		}),

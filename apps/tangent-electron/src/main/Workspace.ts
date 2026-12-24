@@ -49,6 +49,16 @@ const log = Logger.get('workspace')
 const ioLog = Logger.get('workspace.io')
 const fileLog = Logger.get('workspace.files')
 
+const GRAPH_LAYOUT_FILENAME = 'graphLayout.json'
+
+type FileAction = 'move' | 'copy' | 'delete'
+// Named as the commands that ask for them
+const refusedTitles: Record<FileAction, string> = {
+	move: 'Could Not Move',
+	copy: 'Could Not Duplicate',
+	delete: 'Could Not Delete'
+}
+
 /**
  * The Main-side workspace representation
  */
@@ -75,6 +85,8 @@ export default class Workspace {
 	private createVirtualFiles = true
 	private virtualFileHrefSet = new Set<string>()
 	private useIOQueue = false
+	/** The last graph layout save, which the next one waits for */
+	private graphLayoutWrite: Promise<void> = Promise.resolve()
 
 	/** Filters paths according to the workspace's `.tangentignore` file */
 	private readonly pathPredicate: PathPredicate
@@ -316,6 +328,45 @@ export default class Workspace {
 		else {
 			log.warn('Attempted to close an already closed workspace', this.rootPath)
 		}
+	}
+
+	/** The folder for rebuildable caches, such as the index and the graph layout */
+	get generatedPath() {
+		return path.join(this.contentsStore.files.path, Workspace.TANGENT_DIRECTORY, 'generated')
+	}
+
+	/**
+	 * Reads the graph layout, once any saves already on their way are done
+	 * @returns The saved graph layout, or null if there is none
+	 */
+	async readGraphLayout(): Promise<string> {
+		await this.graphLayoutWrite
+		try {
+			return await fs.promises.readFile(path.join(this.generatedPath, GRAPH_LAYOUT_FILENAME), 'utf8')
+		}
+		catch (err) {
+			if (err?.code !== 'ENOENT') {
+				log.warn('The graph layout could not be read', err)
+			}
+			return null
+		}
+	}
+
+	/**
+	 * Saves the graph layout. Saves run one after another, and each replaces the file in one step,
+	 * so overlapping or interrupted saves never leave a partial file.
+	 */
+	writeGraphLayout(text: string): Promise<void> {
+		const write = this.graphLayoutWrite.then(async () => {
+			await fs.promises.mkdir(this.generatedPath, { recursive: true })
+			const target = path.join(this.generatedPath, GRAPH_LAYOUT_FILENAME)
+			const temporary = target + '.tmp'
+			await fs.promises.writeFile(temporary, text)
+			await fs.promises.rename(temporary, target)
+		})
+		// A failed save doesn't stop the ones after it
+		this.graphLayoutWrite = write.catch(() => {})
+		return write
 	}
 
 	async rebuildIndex() {
@@ -710,12 +761,26 @@ export default class Workspace {
 		}
 	}
 
-	async move(filepath: string, newPath: string, requestingHandle?: WindowHandle) {
+	/**
+	 * The indexed node to move, copy or delete, or null for the workspace folder itself, which
+	 * Tangent never changes. Tells the window that asked, if any, why nothing happens.
+	 */
+	private nodeToChange(filepath: string, action: FileAction, requestingHandle?: WindowHandle) {
 		const node = this.contentsStore.get(filepath)
 		if (!node) {
-			throw new Error('Cannot move; file not found in the index: ' + filepath)
+			throw new Error(`Cannot ${action}; path not found in the index: ${filepath}`)
 		}
-		
+		if (node !== this.contentsStore.files) return node
+
+		ioLog.warn(chalk.red(`Refused to ${action} the workspace folder`), chalk.grey(node.path))
+		requestingHandle?.postUserMessage('warning', refusedTitles[action], `"${node.name}" is the workspace folder itself.`)
+		return null
+	}
+
+	async move(filepath: string, newPath: string, requestingHandle?: WindowHandle) {
+		const node = this.nodeToChange(filepath, 'move', requestingHandle)
+		if (!node) return
+
 		const existingNode = this.contentsStore.get(newPath)
 		if (existingNode) {
 			if (existingNode.meta?.virtual) {
@@ -794,11 +859,9 @@ export default class Workspace {
 		await Promise.all(tasks)
 	}
 
-	async copy(filepath: string, newPath?: string) {
-		const nodeToCopy = this.contentsStore.get(filepath)
-		if (!nodeToCopy) {
-			throw new Error('Cannot copy; path not found in the inde: ' + filepath)
-		}
+	async copy(filepath: string, newPath?: string, requestingHandle?: WindowHandle) {
+		const nodeToCopy = this.nodeToChange(filepath, 'copy', requestingHandle)
+		if (!nodeToCopy) return
 
 		newPath = newPath ?? nodeToCopy.path
 		newPath = this.contentsStore.getUniquePath(newPath)
@@ -824,11 +887,9 @@ export default class Workspace {
 		await fs.promises.cp(nodeToCopy.path, newPath, { recursive: true })
 	}
 
-	async delete(filepath: string) {
-		const nodeToDelete = this.contentsStore.get(filepath)
-		if (!nodeToDelete) {
-			throw new Error('Cannot delete; path not found in the index: ' + filepath)
-		}
+	async delete(filepath: string, requestingHandle?: WindowHandle) {
+		const nodeToDelete = this.nodeToChange(filepath, 'delete', requestingHandle)
+		if (!nodeToDelete) return
 		ioLog.info(chalk.green('Deleting'), chalk.gray(filepath))
 
 		// TODO: This may want to be some kind of external handler system?

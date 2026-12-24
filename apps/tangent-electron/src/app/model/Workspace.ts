@@ -443,6 +443,8 @@ export default class Workspace extends EventDispatcher {
 		}
 
 		this.viewState.tangent.onTreeChange(change)
+		this.viewState.graphLayout.onTreeChange(change)
+			.catch(e => console.error('The graph layout could not follow a rename', e))
 
 		if (changed) {
 			if (this.debug.treeChanges) {
@@ -740,7 +742,7 @@ export default class Workspace extends EventDispatcher {
 			})
 		}
 
-		if (tangent.focusLevel.value === FocusLevel.Map) {
+		if (tangent.focusLevel.value <= FocusLevel.Map) {
 			this.commands.setThreadFocusLevel.execute({})
 		}
 

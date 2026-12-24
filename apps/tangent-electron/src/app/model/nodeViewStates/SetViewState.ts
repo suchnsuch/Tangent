@@ -19,6 +19,8 @@ import FeedLensSettings from 'common/settings/FeedLensSettings';
 import ListLensSettings from 'common/settings/ListLensSettings';
 import PageLensSettings from 'common/settings/PageLensSettings';
 import PageViewState from './PageViewState';
+import GraphLensSettings from 'common/settings/GraphLensSettings';
+import GraphLensViewState from './GraphLensViewState';
 
 export interface SetViewState extends NodeViewState, NodeSet {
 	context: ViewStateContext
@@ -38,6 +40,9 @@ function lensSettingsToViewState(parent: SetViewState, lensSettings: LensSetting
 	}
 	if (lensSettings instanceof PageLensSettings) {
 		return new PageViewState(parent, lensSettings)
+	}
+	if (lensSettings instanceof GraphLensSettings) {
+		return new GraphLensViewState(parent, lensSettings)
 	}
 }
 

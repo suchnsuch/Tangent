@@ -130,6 +130,12 @@ export default interface WindowAPI {
 		parseQuery(queryString: string): Promise<QueryParseResult>
 	}
 
+	graph: {
+		/** Reads `.tangent/generated/graphLayout.json`, or null if there is none */
+		loadLayout(): Promise<string>
+		saveLayout(text: string)
+	}
+
 	settings: {
 		/** Applies a patch to the system settings */
 		patch(patch: any)

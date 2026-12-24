@@ -13,7 +13,12 @@ export default class DeleteNodeCommand extends WorkspaceCommand {
 		super(workspace)
 	}
 
+	canExecute(context?: DeleteNodeCommandContext) {
+		return !this.isWorkspaceFolder(context?.target ?? this.workspace.viewState.tangent.currentNode.value)
+	}
+
 	execute(context: DeleteNodeCommandContext) {
+		if (!this.canExecute(context)) return
 		let target = context?.target ?? this.workspace.viewState.tangent.currentNode.value
 		if (typeof target !== 'string') {
 			target = target.path

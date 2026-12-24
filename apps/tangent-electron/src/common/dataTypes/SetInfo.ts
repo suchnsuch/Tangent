@@ -1,6 +1,7 @@
 import { ObjectStore, WritableStore } from 'common/stores'
 import CardsLensSettings from 'common/settings/CardsLensSettings'
 import FeedLensSettings from 'common/settings/FeedLensSettings'
+import GraphLensSettings from 'common/settings/GraphLensSettings'
 import ListLensSettings from 'common/settings/ListLensSettings'
 import PageLensSettings from 'common/settings/PageLensSettings'
 import { LensSettingsList, lensSettingsTypesToConfig, type LensSettingsListConfig } from 'common/settings/LensSettingsList'
@@ -10,7 +11,8 @@ const setLensSettingsConfig: LensSettingsListConfig = {
 		CardsLensSettings,
 		FeedLensSettings,
 		ListLensSettings,
-		PageLensSettings
+		PageLensSettings,
+		GraphLensSettings
 	]),
 	defaultType: CardsLensSettings.staticType
 }

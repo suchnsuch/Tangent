@@ -15,7 +15,12 @@ export default class MoveFileCommand extends WorkspaceCommand {
 		super(workspace)
 	}
 
+	canExecute(context?: MoveFileCommandContext) {
+		return !this.isWorkspaceFolder(context?.subject ?? this.workspace.viewState.tangent.currentNode.value)
+	}
+
 	execute(context?: MoveFileCommandContext) {
+		if (!this.canExecute(context)) return
 		let { subject, target } = context ?? {}
 
 		if (!subject) {
@@ -32,30 +37,32 @@ export default class MoveFileCommand extends WorkspaceCommand {
 			})
 			return
 		}
-		else {
-			let targetNode: TreeNode, targetPath: string
-			if (typeof target === 'string') {
-				targetNode = this.workspace.directoryStore.get(target)
-				targetPath = target
-			}
-			else {
-				targetNode = target
-				targetPath = target.path
-			}
+		this.moveTo(subject, target)
+	}
 
-			if (targetPath === subject) {
-				console.error('Not allowed to move something to itself:', targetPath)
-				return
-			}
-
-			// If the target is a folder, create a new path that places the
-			// file in the folder
-			if (targetNode && targetNode.fileType === 'folder') {
-				targetPath = paths.join(targetNode.path, paths.basename(subject))
-			}
-			
-			this.workspace.api.file.move(subject, targetPath)
+	private moveTo(subject: string, target: TreeNode | string) {
+		let targetNode: TreeNode, targetPath: string
+		if (typeof target === 'string') {
+			targetNode = this.workspace.directoryStore.get(target)
+			targetPath = target
 		}
+		else {
+			targetNode = target
+			targetPath = target.path
+		}
+
+		if (targetPath === subject) {
+			console.error('Not allowed to move something to itself:', targetPath)
+			return
+		}
+
+		// If the target is a folder, create a new path that places the
+		// file in the folder
+		if (targetNode && targetNode.fileType === 'folder') {
+			targetPath = paths.join(targetNode.path, paths.basename(subject))
+		}
+
+		this.workspace.api.file.move(subject, targetPath)
 	}
 
 	getName() {

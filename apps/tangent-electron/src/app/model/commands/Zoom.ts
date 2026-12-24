@@ -27,8 +27,9 @@ export default class ZoomCommand extends WorkspaceCommand {
 
 		const tangent = this.workspace.viewState.tangent
 
-		derived([tangent.focusLevel,tangent.currentNode], ([fl, cn], set) => {
-			return this.getZoomSetting().subscribe(set)
+		// The graph is followed too, as the Graph View's zoom only exists once its lens has loaded
+		derived([tangent.focusLevel,tangent.currentNode, this.workspace.viewState.graph], ([fl, cn], set) => {
+			return this.getZoomSetting()?.subscribe(set)
 		}).subscribe(dirtyAlert)
 	}
 
@@ -38,6 +39,9 @@ export default class ZoomCommand extends WorkspaceCommand {
 
 		if (tangent.focusLevel.value === FocusLevel.Map) {
 			return tangent.tangentInfo.value.zoom
+		}
+		else if (tangent.focusLevel.value === FocusLevel.Graph) {
+			return this.workspace.viewState.graph.value?.options.zoom
 		}
 		else {
 			const nodeState = tangent.context.getState(tangent.currentNode.value, false)
@@ -55,6 +59,7 @@ export default class ZoomCommand extends WorkspaceCommand {
 	canExecute(context: CommandContext) {
 		// Default to text size
 		const zoom = this.getZoomSetting()
+		if (!zoom) return false
 
 		const direction = this.options.direction
 
