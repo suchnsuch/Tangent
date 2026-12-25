@@ -82,6 +82,9 @@ export class CollapseSidebar extends WorkspaceCommand {
 
 	getLabel() {
 		return 'Collapse Sidebar'
+	}
+}
+
 function findHierarchy(node: TreeNode, names: string[]) {
 	const path = []
 
