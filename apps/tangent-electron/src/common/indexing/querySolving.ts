@@ -221,7 +221,7 @@ export async function solveQuery(query: Query, interop: QuerySolverInterop): Pro
 	}
 
 	function getReferenceFromClause(clause: PartialClauseReference) {
-		const validatedReference = validatePath(clause.reference)
+		const validatedReference = validatePath(clause.reference, undefined, true)
 		if (validatedReference === false) {
 			errors.push({
 				start: 0, end: 0, // TODO: Real numbers
@@ -500,7 +500,7 @@ export async function solveQuery(query: Query, interop: QuerySolverInterop): Pro
 						else ref.annotations.push(...annotations)
 
 						for (const annotation of annotations) {
-							if (annotation.target ?? 'content' !== 'content') continue;
+							if ((annotation.target ?? 'content') !== 'content') continue;
 
 							let lineStart = 0
 							for (const line of ref.lines) {

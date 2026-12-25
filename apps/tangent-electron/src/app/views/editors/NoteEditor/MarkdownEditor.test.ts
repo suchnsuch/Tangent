@@ -1483,6 +1483,7 @@ This **is line one.**
 					hidden: true,
 					hiddenGroup: true,
 					italic: true,
+					token: 'star',
 					start: true
 				},
 				insert: '*'
@@ -1490,7 +1491,8 @@ This **is line one.**
 			{
 				attributes: {
 					hiddenGroup: true,
-					italic: true
+					italic: true,
+					token: 'star'
 				},
 				insert: 'pha'
 			},
@@ -1499,6 +1501,7 @@ This **is line one.**
 					hidden: true,
 					hiddenGroup: true,
 					italic: true,
+					token: 'star',
 					end: true
 				},
 				insert: '*'
@@ -1518,6 +1521,7 @@ This **is line one.**
 					hidden: true,
 					hiddenGroup: true,
 					italic: true,
+					token: 'underline',
 					start: true
 				},
 				insert: '_'
@@ -1525,7 +1529,8 @@ This **is line one.**
 			{
 				attributes: {
 					hiddenGroup: true,
-					italic: true
+					italic: true,
+					token: 'underline'
 				},
 				insert: 'Well'
 			},
@@ -1534,6 +1539,7 @@ This **is line one.**
 					hidden: true,
 					hiddenGroup: true,
 					italic: true,
+					token: 'underline',
 					end: true
 				},
 				insert: '_'

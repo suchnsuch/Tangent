@@ -147,7 +147,7 @@ export default class CreateNewFileCommand extends WorkspaceCommand {
 		}
 
 		if (relativePath) {
-			const validatedPath = validatePath(relativePath)
+			const validatedPath = validatePath(relativePath, undefined, extension === 'default-md')
 			if (!validatedPath) {
 				throw new Error(`Could not create file. "${relativePath}" is invalid and could not be made valid.`)
 			}

@@ -119,6 +119,18 @@ describe('Extension auto inclusion', () => {
 		})
 	})
 
+	it('Keeps a period at the end of a name when injecting .md', () => {
+		expect(resolveContext({
+			relativePath: 'folder/The end.',
+			extension: 'default-md'
+		})).toEqual({
+			folderPath: 'folder',
+			name: 'The end.',
+			extension: '.md',
+			creationMode: undefined
+		})
+	})
+
 	it('Resolves paths adjacent to a note', () => {
 		expect(resolveContext({
 			rule: {

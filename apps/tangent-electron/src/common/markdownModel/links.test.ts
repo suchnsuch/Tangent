@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { StructureType } from 'common/indexing/indexTypes'
-import { createContentIdMatcher, linkTextFromLink, matchMarkdownLink, matchWikiLink } from './links'
+import IndexTreeStore from 'common/indexing/IndexTreeStore'
+import type { TreeNode } from 'common/trees'
+import { createContentIdMatcher, getMediaCustomizationsFromText, linkTextFromLink, matchMarkdownLink, matchWikiLink, resolveLink } from './links'
 import { safeHeaderLine } from './header'
 
 describe('Wiki Links', () => {
@@ -360,6 +362,64 @@ describe('Markdown Links', () => {
 	})
 })
 
+describe('Resolving Wiki Links', () => {
+	const files: TreeNode = {
+		name: 'root',
+		path: 'some/root',
+		fileType: 'folder',
+		children: [
+			{
+				name: 'Folder',
+				path: 'some/root/Folder',
+				fileType: 'folder',
+				children: [
+					{
+						name: 'Ends with a period.',
+						path: 'some/root/Folder/Ends with a period..md',
+						fileType: '.md'
+					}
+				]
+			},
+			{
+				name: 'Both',
+				path: 'some/root/Both.md',
+				fileType: '.md'
+			},
+			{
+				name: 'Both.',
+				path: 'some/root/Both..md',
+				fileType: '.md'
+			},
+			{
+				name: 'No period',
+				path: 'some/root/No period.md',
+				fileType: '.md'
+			}
+		]
+	}
+	const store = new IndexTreeStore({
+		files,
+		tags: { name: 'tags', names: [], path: '#', fileType: 'folder', children: [] }
+	})
+	const [folder, both, bothWithPeriod, noPeriod] = files.children
+
+	it('Finds names that end in a period', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'Ends with a period.' })).toBe(folder.children[0])
+		expect(resolveLink(store, { form: 'wiki', href: 'Folder/Ends with a period.' })).toBe(folder.children[0])
+	})
+
+	it('Does not mix up names with and without a period at the end', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'Both' })).toBe(both)
+		expect(resolveLink(store, { form: 'wiki', href: 'Both.' })).toBe(bothWithPeriod)
+		expect(resolveLink(store, { form: 'wiki', href: 'No period.' })).toEqual([])
+		expect(resolveLink(store, { form: 'wiki', href: 'Ends with a period' })).toEqual([])
+	})
+
+	it('Still cleans other characters', () => {
+		expect(resolveLink(store, { form: 'wiki', href: 'No period?' })).toBe(noPeriod)
+	})
+})
+
 describe('Link Text From Link', () => {
 	describe('Markdown', () => {
 		it('Does the basics', () => {
@@ -418,5 +478,23 @@ describe('Content ID Matching', () => {
 
 	it('Can select ids with parenthesis', () => {
 		expect('My (Parenthetical) Header'.match(createContentIdMatcher('My (Parenthetical) Header'))).toBeTruthy()
+	})
+})
+
+describe('Link Text Media Customizations', () => {
+	it('Can pull a number as a width', () => {
+		expect(getMediaCustomizationsFromText('45')).toEqual({ width: 45 })
+		expect(getMediaCustomizationsFromText(' 45 ')).toEqual({ width: 45 })
+	})
+	it('Can pull two numbers as a width and height', () => {
+		expect(getMediaCustomizationsFromText('50x60')).toEqual({ width: 50, height: 60 })
+	})
+	it('Can pull a left/right float', () => {
+		expect(getMediaCustomizationsFromText('left')).toEqual({ float: 'left' })
+		expect(getMediaCustomizationsFromText('right')).toEqual({ float: 'right' })
+	})
+
+	it('Does not pull numbers from complex text', () => {
+		expect(getMediaCustomizationsFromText('3050-60-10')).toEqual({})
 	})
 })

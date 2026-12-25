@@ -36,7 +36,7 @@ import { InlineFormatCommand, NoteLinePrefixCommand, SearchNoteCommand, ShiftNot
 import { isMac } from 'common/platform'
 import { NativeCommand } from './NativeCommand'
 import { OpenDocumentationCommand } from './OpenDocumentation'
-import { CollapseSidebar, DeleteSidebarItem, RenameSidebarItem } from './SidebarCommands'
+import { CollapseSidebar, DeleteSidebarItem, FocusSidebarItem, RenameSidebarItem } from './SidebarCommands'
 import { CopyFileToClipboardCommand, UpdateFileFromClipboardCommand } from './CopyFileToClipboard'
 import { OpenDetailsCommand } from './DetailCommands'
 import { OpenPaneSettingsCommand } from './PaneSettingsCommands'
@@ -207,6 +207,7 @@ function createAllCommands(workspace: Workspace) {
 		}),
 		deleteSidebarItem: new DeleteSidebarItem(workspace, { shortcut: 'Mod+Backspace' }),
 		collapseSidebar: new CollapseSidebar(workspace, { shortcut: 'Mod+;' }),
+		focusSidebarItem: new FocusSidebarItem(workspace, { shortcut: 'Mod+J' }),
 
 
 		// Maps

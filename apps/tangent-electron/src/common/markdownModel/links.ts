@@ -296,7 +296,7 @@ export function resolveLink(store: DefaultIndexStore, link: HrefFormedLink): Tre
 		case 'raw':
 			return store.get(link.href) || link.href
 		case 'wiki':
-			const validatedHref = validatePath(link.href)
+			const validatedHref = validatePath(link.href, undefined, true)
 			if (!validatedHref) {
 				if (link.href === '' && link.from && link.content_id) {
 					// This is a local content_id link
@@ -505,7 +505,7 @@ export function getMediaCustomizationsFromText(text: string): MediaCustomization
 	let result: MediaCustomizations = {}
 
 	for (let part of text.split(/\s+/).map(p => p.trim())) {
-		const match = part.match(/((\d+)(x(\d+))?)|((left)|(right))/i)
+		const match = part.match(/^((\d+)(x(\d+))?)$|^((left)|(right))$/i)
 		if (match) {
 			if (match[2]) {
 				const width = parseInt(match[1])

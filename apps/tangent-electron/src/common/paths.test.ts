@@ -13,6 +13,12 @@ function ensureMatchesWin(functionName:string, ...args: string[]) {
 		.toEqual(path.win32[functionName](...args))
 }
 
+// On Windows, path.win32.resolve also adds the drive of the working directory.
+// normalize resolves the same segments without it, wherever the tests run.
+function ensureResolvesLikeWin(value: string) {
+	expect(paths.resolve(value)).toEqual(path.win32.normalize(value))
+}
+
 describe('dirname()', () => {
 	test('Gets file parent', () => {
 		ensureMatchesPosix('dirname', '/my/example/path/file.txt')
@@ -102,18 +108,18 @@ describe('relative()', () => {
 describe('resolve()', () => {
 	test('Does nothing when necessary', () => {
 		ensureMatchesPosix('resolve', '/some/long/path/with/nothing.txt')
-		ensureMatchesWin('resolve', '\\some\\long\\path\\with\\nothing.txt')
+		ensureResolvesLikeWin('\\some\\long\\path\\with\\nothing.txt')
 	})
 	test('Understands basic relative paths', () => {
 		ensureMatchesPosix('resolve', '/some/root/./some/file.txt')
-		ensureMatchesWin('resolve', '\\some\\root\\.\\some\\file.txt')
+		ensureResolvesLikeWin('\\some\\root\\.\\some\\file.txt')
 	})
 	test('Understands parent redirects', () => {
 		ensureMatchesPosix('resolve', '/some/root/../some/file.txt')
 		ensureMatchesPosix('resolve', '/some/long/root/../../some/file.txt')
 
-		ensureMatchesWin('resolve', '\\some\\root\\..\\some\\file.txt')
-		ensureMatchesWin('resolve', '\\some\\long\\root\\..\\..\\some\\file.txt')
+		ensureResolvesLikeWin('\\some\\root\\..\\some\\file.txt')
+		ensureResolvesLikeWin('\\some\\long\\root\\..\\..\\some\\file.txt')
 	})
 })
 
