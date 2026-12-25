@@ -71,7 +71,7 @@ export class DeleteSidebarItem extends SidebarCommand {
 export class CollapseSidebar extends WorkspaceCommand {
 	execute(): void {
 		const currentNode = this.workspace.viewState.tangent.currentNode.value
-		let viewState : DirectoryView | null = null
+		let viewState: DirectoryView
 
 		if (!currentNode) return
 		else if (currentNode instanceof Tag) viewState = this.workspace.viewState.tagTreeView
