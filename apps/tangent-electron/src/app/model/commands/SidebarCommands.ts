@@ -2,6 +2,8 @@ import type { TreeNode } from 'common/trees'
 import { Workspace } from '..'
 import type { CommandContext, CommandOptions } from './Command'
 import WorkspaceCommand from './WorkspaceCommand'
+import type DirectoryView from '../directoryView'
+import Tag from '../Tag'
 
 export interface SidebarCommandContext extends CommandContext {
 	currentItem: TreeNode
@@ -57,5 +59,22 @@ export class DeleteSidebarItem extends SidebarCommand {
 
 	getLabel(context?: CommandContext) {
 		return 'Delete Sidebar Item'
+	}
+}
+
+export class CollapseSidebar extends WorkspaceCommand {
+	execute(): void {
+		const currentNode = this.workspace.viewState.tangent.currentNode.value
+		let viewState : DirectoryView | null = null
+
+		if (!currentNode) return
+		else if (currentNode instanceof Tag) viewState = this.workspace.viewState.tagTreeView
+		else viewState = this.workspace.viewState.directoryView
+
+		viewState.openDirectories.value.forEach(it => viewState.toggleOpen(it))
+	}
+
+	getLabel() {
+		return 'Collapse Sidebar'
 	}
 }
