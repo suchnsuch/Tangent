@@ -131,7 +131,7 @@ export default class Workspace {
 				updateFileContents: this.updateFileContents.bind(this),
 				updateMetadata: this.updateMetadata.bind(this),
 				removeVirtualFile: (virtualPath, replacementPath) => {
-					let file = this.getFile(virtualPath)
+					let file = this.contentsStore.get(virtualPath)
 					if (!file) {
 						ioLog.warn('Could not remove virtual file. File not found:', virtualPath)
 						return
@@ -1033,7 +1033,7 @@ export default class Workspace {
 				}
 			}
 
-			const newFiles: TreeNode[] = []
+			const newNodes: TreeNode[] = []
 
 			// There are new nodes here, bring them in
 			let newNode = this.contentsStore.integrate(newTree, (existing, incoming) => {
@@ -1058,8 +1058,8 @@ export default class Workspace {
 				else {
 					ioLog.info(chalk.green('Node Added'), chalk.grey(realpath))
 					const node = this.nodeConstructor(incoming)
-					if (node && node.fileType !== 'folder') {
-						newFiles.push(node)
+					if (node) {
+						newNodes.push(node)
 					}
 					return node
 				}
@@ -1081,10 +1081,10 @@ export default class Workspace {
 			// Notify observers of the new content
 			this.sendTreeChange(change)
 
-			for (const file of newFiles) {
-				// Take over links from any virtual file this one replaces.
+			for (const node of newNodes) {
+				// Take over links from any virtual node this one replaces.
 				// Leave text alone; other files may also be changing on disk.
-				asyncHandles.push(this.indexer.handleNodeRename(file, undefined, false))
+				asyncHandles.push(this.indexer.handleNodeRename(node, undefined, false))
 			}
 
 			for (const n of change.added) {

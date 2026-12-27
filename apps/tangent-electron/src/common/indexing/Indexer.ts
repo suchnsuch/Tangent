@@ -312,7 +312,7 @@ export default class Indexer {
 
 		for (const node of dirtyMeta) {
 			// Re-indexing a node should not ever remove it
-			if (node !== target && node?.meta?.virtual && !node.meta.inLinks?.length) {
+			if (node !== target && node?.meta?.virtual && !node.meta.inLinks?.length && !node.children?.length) {
 				// If a virtual node no longer has inlinks after connections are reset,
 				// we want it gone.
 				node.meta = null
@@ -505,7 +505,7 @@ export default class Indexer {
 							}
 						}
 
-						if (virtualNode.meta.inLinks.length === 0) {
+						if (virtualNode.meta.inLinks.length === 0 && !virtualNode.children?.length) {
 							// Remove the virtual file, replacing it with this one
 							this.interop.removeVirtualFile(node.path, seedNode.path)
 							// No need to sent updates for something that won't exist

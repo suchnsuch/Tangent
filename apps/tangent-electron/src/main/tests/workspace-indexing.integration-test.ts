@@ -485,7 +485,7 @@ Once again, I link to [[Another Auto Test|that test, but with custom text]].`))
 		expect([...IndexData.outgoingConnections(referencer.meta)][0].to).toEqual(virtualNote.path)
 	})
 
-	describe('Externally creating a note with the same name as a virtual note', () => {
+	describe('Externally creating a node with the same name as a virtual node', () => {
 		async function createNoteWithText(name: string, text: string) {
 			const note = await createNote(name)
 			await workspace.watcherIdleHandle() // Let the initial write finish
@@ -493,74 +493,102 @@ Once again, I link to [[Another Auto Test|that test, but with custom text]].`))
 			return note
 		}
 
-		async function createExternalNote(folder: string, text = 'Hello') {
-			const folderPath = getRootPath(folder)
-			newPaths.push(folderPath)
-			const notePath = path.join(folderPath, 'External Note.md')
-			await fileOp(fs.promises.mkdir(folderPath, { recursive: true })
-				.then(() => fs.promises.writeFile(notePath, text)))
-			return notePath
+		/** Creates a note if the path ends in ".md", and a folder otherwise */
+		async function createExternal(relativePath: string) {
+			const newPath = getRootPath(relativePath)
+			newPaths.push(getRootPath(relativePath.split('/')[0]))
+			await fileOp(newPath.endsWith('.md')
+				? fs.promises.mkdir(path.dirname(newPath), { recursive: true })
+					.then(() => fs.promises.writeFile(newPath, 'Hello'))
+				: fs.promises.mkdir(newPath, { recursive: true }))
+			return newPath
 		}
 
 		function getLinkTarget(node: TreeNode) {
 			return workspace.contentsStore.get([...IndexData.outgoingConnections(node.meta)][0].to)
 		}
 
-		async function expectReplacement(folder: string) {
-			const text = 'I am watching [[External Note]]'
-			const watcher = await createNoteWithText('External Note Watcher', text)
+		test.each([
+			['A note', 'an existing folder', 'External Node.md'],
+			['A note', 'a new folder', 'External Node.md'],
+			['A folder', 'an existing folder', 'External Node'],
+			['A folder', 'a new folder', 'External Node'],
+		])('%s in %s', async (_, parent, name) => {
+			if (parent === 'an existing folder') await createExternal('Auto Folder')
+			const text = 'I am watching [[External Node]]'
+			const watcher = await createNoteWithText('External Watcher', text)
 			const virtualNote = getLinkTarget(watcher)
 			expect(virtualNote.meta.virtual).toBe(true)
 
-			const notePath = await createExternalNote(folder, 'I link to [[External Note Watcher]]')
+			const newPath = await createExternal('Auto Folder/' + name)
 
-			const note = getAndCheckFile('External Note')
-			expect(note.path).toEqual(notePath)
-			expect(note.meta.virtual).toBeFalsy()
+			const node = getAndCheckFile('External Node')
+			expect(node.path).toEqual(newPath)
+			expect(node.meta.virtual).toBeFalsy()
 			expect(workspace.contentsStore.has(virtualNote.path)).toBe(false)
-			expect(getLinkTarget(watcher)).toBe(note)
-			expect(note.meta.inLinks).toMatchObject([{ from: watcher.path }])
+			expect(getLinkTarget(watcher)).toBe(node)
+			expect(node.meta.inLinks).toMatchObject([{ from: watcher.path }])
 			expect(await workspace.getFileContents(watcher.path)).toEqual(text)
-			return { watcher, note }
-		}
-
-		test('In an existing folder', async () => {
-			const folderPath = getRootPath('Auto Folder')
-			newPaths.push(folderPath)
-			await fileOp(fs.promises.mkdir(folderPath))
-			const { watcher, note } = await expectReplacement('Auto Folder')
-			// The new note's own links should also be indexed
-			expect(watcher.meta.inLinks).toMatchObject([{ from: note.path }])
 		})
 
-		test('In a new folder', async () => {
-			await expectReplacement('New Auto Folder')
+		test.each([
+			['a note', 'External Node.md', '', false],
+			['a folder', 'External Node', '', false],
+			['a folder, but other links need it', 'External Node', '[[External Node/Child]]', true],
+		])('A deleted folder is replaced by %s', async (_, name, otherLinks, isKept) => {
+			const oldPath = await createExternal('External Node')
+			const watcher = await createNoteWithText('External Watcher', '[[External Node]]' + otherLinks)
+			expect(getLinkTarget(watcher).path).toEqual(oldPath)
+			await workspace.watcherIdleHandle()
+			await fileOp(fs.promises.rm(oldPath, { recursive: true }))
+			expect(getLinkTarget(watcher).meta.virtual).toBe(true)
+
+			const newPath = await createExternal('Different Folder/' + name)
+
+			expect(getLinkTarget(watcher).path).toEqual(newPath)
+			expect(workspace.contentsStore.has(oldPath)).toBe(isKept)
+			expect(workspace.contentsStore.has(path.join(oldPath, 'Child.md'))).toBe(isKept)
+		})
+
+		test('A deleted folder is removed with its last link, unless other links need it', async () => {
+			const oldPath = await createExternal('External Node')
+			const watcher = await createNoteWithText('External Watcher', '[[External Node]][[External Node/Child]]')
+			await workspace.watcherIdleHandle()
+			await fileOp(fs.promises.rm(oldPath, { recursive: true }))
+
+			await workspace.updateFileContents(watcher.path, '[[External Node/Child]]')
+			expect(workspace.contentsStore.get(oldPath).meta.virtual).toBe(true)
+			expect(getLinkTarget(watcher).path).toEqual(path.join(oldPath, 'Child.md'))
+
+			await workspace.updateFileContents(watcher.path, '[[External Node]]')
+			await workspace.updateFileContents(watcher.path, 'No links')
+			expect(workspace.contentsStore.has(oldPath)).toBe(false)
 		})
 
 		test('In a different folder than the link requires', async () => {
-			const watcher = await createNoteWithText('External Note Watcher', '[[Other Folder/External Note]]')
+			const watcher = await createNoteWithText('External Watcher', '[[Other Folder/External Node]]')
 			const virtualNote = getLinkTarget(watcher)
 
-			await createExternalNote('Different Folder')
+			await createExternal('Different Folder/External Node.md')
 
 			expect(virtualNote.meta.virtual).toBe(true)
 			expect(getLinkTarget(watcher)).toBe(virtualNote)
 		})
 
 		test('When a relative markdown link needs the virtual note', async () => {
-			const oldNote = await createNoteWithText('External Note', 'Hello')
-			const watcher = await createNoteWithText('External Note Watcher', '[link](External Note.md)')
+			const oldNote = await createNoteWithText('External Node', 'Hello')
+			const watcher = await createNoteWithText('External Watcher', '[link](External Node.md)')
 			await workspace.watcherIdleHandle()
 			await fileOp(fs.promises.rm(oldNote.path))
 			expect(oldNote.meta.virtual).toBe(true)
 
-			await createExternalNote('Different Folder')
+			await createExternal('Different Folder/External Node.md')
 
 			expect(getLinkTarget(watcher)).toBe(oldNote)
 		})
 
 		test('When the virtual note is a deleted note that is still open', async () => {
-			const openNote = await createNoteWithText('External Note', 'Hello') as File
+			const openNote = await createNoteWithText('External Node', 'Hello') as File
 			const observer: FileWatcher = { sendFileContents() {}, postUserMessage() {} }
 			openNote.addObserver(observer)
 			openNote.meta.inLinks = [] // As set for all notes on load
@@ -568,7 +596,7 @@ Once again, I link to [[Another Auto Test|that test, but with custom text]].`))
 			await fileOp(fs.promises.rm(openNote.path))
 			expect(openNote.meta.virtual).toBe(true)
 
-			await createExternalNote('Different Folder')
+			await createExternal('Different Folder/External Node.md')
 
 			expect(workspace.contentsStore.get(openNote.path)).toBe(openNote)
 			workspace.dropFile(observer, openNote.path)
