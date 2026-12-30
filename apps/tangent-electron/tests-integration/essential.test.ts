@@ -45,6 +45,32 @@ test('New Note', async ({ tangent, workspace }) => {
 	})
 })
 
+test('Command palette keeps keyboard focus during history navigation', async ({ tangent }) => {
+	const window = await tangent.firstWindow()
+	const { keyboard } = window
+
+	for (const name of ['First', 'Second']) {
+		await window.shortcut('Mod+N')
+		await keyboard.type(name)
+		await keyboard.press('Enter')
+		await keyboard.type(name + ' note')
+	}
+
+	await window.shortcut('Mod+P')
+	const input = window.page.locator('.modal input')
+	await expect(input).toBeFocused()
+	await window.shortcut('Mod+Shift+[')
+	await expect(window.locateCurrentNoteTitle()).toHaveText('First')
+	await wait(350) // ThreadView focuses the new note after scrolling.
+	await keyboard.type('Daily')
+	await expect(input).toHaveValue('> Daily')
+	await expect(window.locateCurrentNoteBody()).toHaveText('First note')
+
+	await keyboard.press('Escape')
+	await expect(input).not.toBeVisible()
+	await expect(window.locateCurrentNoteBody()).toBeFocused()
+})
+
 test('New Daily Note', async ({ tangent, workspace }) => {
 	const window = await tangent.firstWindow()
 	const { keyboard } = window

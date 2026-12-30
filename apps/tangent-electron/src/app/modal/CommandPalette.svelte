@@ -26,10 +26,13 @@ let paletteShortcuts = [
 export let prefix: string
 let searchInput: string = prefix || ''
 
-let inputElement: HTMLInputElement
+let palette: HTMLElement
+const paletteModal = workspace.viewState.modal.stack.at(-1)
 
-$: {
-	inputElement?.focus()
+function keepPaletteFocus() {
+	// A history shortcut or a window focus change can focus the note behind the palette.
+	if (workspace.viewState.modal.stack.at(-1) !== paletteModal || !palette || palette.contains(document.activeElement)) return
+	palette.querySelector('input')?.focus({ preventScroll: true })
 }
 
 $:placeholder = getPlaceholder(searchInput)
@@ -402,8 +405,11 @@ function shouldShowShortcut(action: PaletteAction) {
 
 </script>
 
+<svelte:window on:focus={keepPaletteFocus} on:focusin={keepPaletteFocus} />
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main class="ModalContainer"
+	bind:this={palette}
 	on:keydown={onKeydown}
 >
 	<ModalInputSelect
