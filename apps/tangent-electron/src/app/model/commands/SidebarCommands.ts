@@ -68,6 +68,23 @@ export class DeleteSidebarItem extends SidebarCommand {
 	}
 }
 
+export class CollapseSidebar extends WorkspaceCommand {
+	execute(): void {
+		const currentNode = this.workspace.viewState.tangent.currentNode.value
+		let viewState: DirectoryView
+
+		if (!currentNode) return
+		else if (currentNode instanceof Tag) viewState = this.workspace.viewState.tagTreeView
+		else viewState = this.workspace.viewState.directoryView
+
+		viewState.openDirectories.value.forEach(it => viewState.toggleOpen(it))
+	}
+
+	getLabel() {
+		return 'Collapse Sidebar'
+	}
+}
+
 function findHierarchy(node: TreeNode, names: string[]) {
 	const path = []
 
