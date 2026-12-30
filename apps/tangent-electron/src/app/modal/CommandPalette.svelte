@@ -120,19 +120,23 @@ function updateOptions(input: string) {
 	switch (mode) {
 		case 'file':
 		{
+			const foldersOnly = text.endsWith('/')
+			const path = foldersOnly ? text.replace(/\/+$/, '') : text
+			const filter = foldersOnly
+				? (node: TreeNode) => node.fileType === 'folder' && nodeFilter(node)
+				: nodeFilter
 			let nodes: SegmentSearchNodePair[] = null
-			let pathMatch: PathMatch = null
-			if (text) {
-				pathMatch = buildMatcher(text, { fuzzy: true })
+			if (path) {
+				const pathMatch = buildMatcher(path, { fuzzy: true })
 				nodes = workspace.directoryStore.getMatchesForPath(pathMatch, {
 					includeMatches: 'best',
 					fuzzy: true,
-					filter: nodeFilter
+					filter
 				})
 				showShortcuts = 'query'
 			}
 			else {
-				nodes = [...iterateOverChildren(workspace.directoryStore.files, nodeFilter)].map(node => ({
+				nodes = [...iterateOverChildren(workspace.directoryStore.files, filter)].map(node => ({
 					node, match: undefined
 				}))
 				showShortcuts = true
@@ -143,8 +147,7 @@ function updateOptions(input: string) {
 			}
 			options = nodes
 
-			if (text) {
-				// Always allow users to create a file with the given text
+			if (text && !foldersOnly) {
 				options.push({
 					action: {
 						name: 'Create "' + text + '"',
@@ -264,7 +267,8 @@ function updateOptions(input: string) {
 		break
 	}
 
-	if (options.length === 0) {
+	// An arrow key in an empty list leaves the selection at -1.
+	if (options.length === 0 || selectedIndex < 0) {
 		selectedIndex = 0
 	}
 	else if (options.length <= selectedIndex) {
