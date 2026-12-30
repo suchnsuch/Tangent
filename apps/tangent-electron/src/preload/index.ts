@@ -193,6 +193,11 @@ const bridge: WindowApi = {
 			ipcRenderer.invoke('openPath', path)
 		},
 	},
+	os: {
+		execCLI(alias, command, context) {
+			return ipcRenderer.invoke('execCLI', alias, command, context)
+		},
+	},
 	edit: {
 		nativeAction(action) {
 			ipcRenderer.send('edit-native', action)
