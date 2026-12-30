@@ -1,10 +1,10 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
 import IndexTreeStore from 'common/indexing/IndexTreeStore'
 import type { TreeNode } from 'common/trees'
 import CommandPalette from './CommandPalette.svelte'
 
-it('limits a trailing slash to folders without changing subsequent file searches', async () => {
+function mountPalette() {
 	const plans: TreeNode = {
 		path: 'root/Projects/Plans', name: 'Plans', fileType: 'folder',
 		children: [{ path: 'root/Projects/Plans/Notes.md', name: 'Notes', fileType: '.md' }]
@@ -46,27 +46,45 @@ it('limits a trailing slash to folders without changing subsequent file searches
 		return Array.from(target.querySelectorAll('.path, .action'), item => item.textContent.trim())
 	}
 
-	try {
-		const recent = await search('')
-		const files = await search('plans')
-		expect(files).toContain('Projects/Plans/Notes')
-		expect(files).toContain('Create "plans"')
-		expect(await search('proj/pla/')).toEqual(['Projects/Plans'])
-		expect(await search('Projects/Plans//')).toEqual(['Projects/Plans'])
-		expect((await search('/')).sort()).toEqual(['Plans', 'Projects', 'Projects/Plans'])
-		expect(await search('plans')).toEqual(files)
-		expect(await search('')).toEqual(recent)
+	return { target, palette, input, search, plans, navigateTo: workspace.navigateTo }
+}
 
-		expect(await search('missing/')).toEqual([])
-		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))
-		await tick()
-		await search('Projects/Plans/')
-		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
-		expect(workspace.navigateTo).toHaveBeenCalledWith({ target: plans })
-	}
-	finally {
-		await tick()
-		await unmount(palette)
-		target.remove()
-	}
+let fixture: ReturnType<typeof mountPalette>
+
+beforeEach(() => {
+	fixture = mountPalette()
+})
+
+afterEach(async () => {
+	await tick()
+	await unmount(fixture.palette)
+	fixture.target.remove()
+})
+
+it('limits a trailing slash to folders without changing subsequent file searches', async () => {
+	const { search } = fixture
+	const recent = await search('')
+	const files = await search('plans')
+	expect(files).toContain('Projects/Plans/Notes')
+	expect(files).toContain('Create "plans"')
+
+	expect(await search('proj/pla/')).toEqual(['Projects/Plans'])
+	expect(await search('Projects/Plans//')).toEqual(['Projects/Plans'])
+	expect(await search('plans')).toEqual(files)
+	expect(await search('')).toEqual(recent)
+})
+
+it('lists only visible folders for a slash on its own', async () => {
+	expect((await fixture.search('/')).sort()).toEqual(['Plans', 'Projects', 'Projects/Plans'])
+})
+
+it('opens the matching folder after pressing ArrowDown on an empty result', async () => {
+	const { search, input, navigateTo, plans } = fixture
+	expect(await search('missing/')).toEqual([])
+	input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))
+	await tick()
+
+	await search('Projects/Plans/')
+	input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+	expect(navigateTo).toHaveBeenCalledWith({ target: plans })
 })
