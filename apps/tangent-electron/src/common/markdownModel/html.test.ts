@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 
 import * as parser from './parser'
 import { buildOpsFromInsertList } from 'common/typewriterUtils'
+import { StructureType } from 'common/indexing/indexTypes'
 
 const PUNCTUATION_ATTRIBUTES = {
 	inline_code: 'html',
@@ -56,5 +57,42 @@ I think so.`)
 			'>', PUNCTUATION_ATTRIBUTES,
 			'. Pretty cool!'
 		], true))
+	})
+
+	it.each([
+		'<br>',
+		'<BR>',
+		'<br/>',
+		'<hr class="wide">',
+		'<img src="image.png">'
+	])('Should parse Markdown after the void element %s', tag => {
+		const { lines, structure } = parser.parseMarkdown(`Some ${tag} *text*
+
+# Header
+Text with a [[Link]]`)
+
+		expect(lines.map(line => !!line.attributes.html)).toEqual([true, false, false, false])
+		expect(lines[0].content.ops.at(-2)).toEqual({
+			insert: 'text',
+			attributes: expect.objectContaining({ italic: true })
+		})
+		expect(structure).toEqual([
+			expect.objectContaining({ type: StructureType.Header, text: 'Header' }),
+			expect.objectContaining({ type: StructureType.Link, href: 'Link' })
+		])
+	})
+
+	it('Should close elements that contain void elements', () => {
+		const { lines, structure } = parser.parseMarkdown(`<p align="center">
+<img src="image.png"><br>
+Caption</br>
+</p>
+
+# Header`)
+
+		expect(lines.map(line => !!line.attributes.html)).toEqual([true, true, true, true, false, false])
+		expect(structure).toEqual([
+			expect.objectContaining({ type: StructureType.Header, text: 'Header' })
+		])
 	})
 })

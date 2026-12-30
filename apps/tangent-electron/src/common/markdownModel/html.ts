@@ -28,6 +28,16 @@ function isValidTag(tag: string): boolean {
 	return validTags.has(tag.toLowerCase())
 }
 
+// Elements that never have content or a closing tag
+const voidTags = new Set<string>([
+	'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+	'link', 'meta', 'param', 'source', 'track', 'wbr'
+])
+
+function isVoidTag(tag: string): boolean {
+	return voidTags.has(tag.toLowerCase())
+}
+
 const tagParsingPrograms = [
 	consumeWhitespace,
 	parseTagInternals,
@@ -69,10 +79,10 @@ export function parseHtml(char: string, parser: NoteParser): boolean {
 
 		const tagStart = feed.index + 1
 		const wordEnd = feed.findWhile(attributeNameMatch, tagStart)
+		const tag = feed.substring(tagStart, wordEnd + 1)
 		
 		if (!hasBlockFormat && !parser.options?.allowUnknownHTMLTags) {
 			// Check that this is a valid tag
-			const tag = feed.substring(tagStart, wordEnd + 1)
 			if (!isValidTag(tag)) return false
 		}
 
@@ -95,6 +105,7 @@ export function parseHtml(char: string, parser: NoteParser): boolean {
 
 		// An outer context for the entire element
 		parser.pushContext({
+			elementName: tag,
 			indent: '',
 			type: ParsingContextType.Block,
 			programs: [],
@@ -104,7 +115,7 @@ export function parseHtml(char: string, parser: NoteParser): boolean {
 				parser.builder.dropOpenLineFormat('html')
 				parser.lineData.html = true
 			}
-		})
+		} as HtmlParsingContext)
 		// An inner context for parsing the tag's content
 		parser.pushContext({
 			indent: '',
@@ -143,8 +154,11 @@ function parseCloseTag(char: string, parser: NoteParser): boolean {
 			parser.commitSpan(PUNCTUATION_ATTRIBUTES)
 		}
 
-		parser.popContext() // The content parser
-		parser.popContext() // The outer tag parser
+		// A stray closing tag like `</br>` or `</img>` doesn't close the element around it
+		if (!isVoidTag(tag)) {
+			parser.popContext() // The content parser
+			parser.popContext() // The outer tag parser
+		}
 
 		return true
 	}
@@ -218,6 +232,11 @@ function parseTagInternals(char: string, parser: NoteParser): boolean {
 		parser.commitSpan(PUNCTUATION_ATTRIBUTES)
 		// Remove the attribute parser context
 		parser.popContext()
+		if (isVoidTag((parser.contexts.at(-1) as HtmlParsingContext).elementName)) {
+			// There is no content to parse, so remove the element parser
+			parser.popContext()
+			return true
+		}
 		// Push a context for the contents of the block
 		parser.pushContext({
 			indent: '',
