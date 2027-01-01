@@ -150,14 +150,19 @@ function onDocumentMouseLeave(event: MouseEvent) {
 }
 
 function onWindowKeydown(event: KeyboardEvent) {
-	if (event.defaultPrevented) return 
-	if (event.key === 'Escape') {
-		if (workspace.viewState.modal.depth > 0) {
+	if (event.defaultPrevented) return
+
+	// The modal handles its own shortcuts. Leave native input shortcuts alone.
+	if (workspace.viewState.modal.isActive) {
+		if (event.key === 'Escape') {
 			workspace.viewState.modal.pop()
 			event.preventDefault()
-			return
 		}
-		else if ($systemMenuIsOpen) {
+		return
+	}
+
+	if (event.key === 'Escape') {
+		if ($systemMenuIsOpen) {
 			$systemMenuIsOpen = false
 			event.preventDefault()
 			return

@@ -7,6 +7,7 @@ import NodeLine from '../views/summaries/NodeLine.svelte'
 import type { PaletteAction } from 'app/model/commands/WorkspaceCommand'
 import { iterateOverChildren, TreePredicateResult, type TreeNode } from 'common/trees'
 import { isModKey } from 'app/utils/events'
+import { focusLayer } from 'app/utils/focus'
 import { stringSort } from 'common/sorting'
 import { buildFuzzySegementMatcher, buildMatcher, compareNodeSearch, orderTreeNodesForSearch, type PathMatch, type SearchMatchResult, type SegmentSearchNodePair } from 'common/search'
 import PaletteActionView from 'app/utils/PaletteActionView.svelte'
@@ -30,7 +31,7 @@ let palette: HTMLElement
 const paletteModal = workspace.viewState.modal.stack.at(-1)
 
 function keepPaletteFocus() {
-	// A history shortcut or a window focus change can focus the note behind the palette.
+	// Intercept window refocus before an underlying control enters the focus history.
 	if (workspace.viewState.modal.stack.at(-1) !== paletteModal || !palette || palette.contains(document.activeElement)) return
 	palette.querySelector('input')?.focus({ preventScroll: true })
 }
@@ -405,11 +406,12 @@ function shouldShowShortcut(action: PaletteAction) {
 
 </script>
 
-<svelte:window on:focus={keepPaletteFocus} on:focusin={keepPaletteFocus} />
+<svelte:window on:focus|capture={keepPaletteFocus} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main class="ModalContainer"
 	bind:this={palette}
+	use:focusLayer={'ModalInputSelect'}
 	on:keydown={onKeydown}
 >
 	<ModalInputSelect
