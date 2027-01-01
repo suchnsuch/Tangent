@@ -548,9 +548,6 @@ ipcMain.handle('getAllLanguages', async (event) => {
 	}
 })
 
-<<<<<<< HEAD
-ipcMain.handle('saveImageFromClipboard', async (event, contextPath, attachmentRules) => {
-=======
 
 const PNG_MIME_TYPE = 'image/png'
 const JPEG_MIME_TYPE = 'image/jpeg'
@@ -582,8 +579,7 @@ async function readClipboardImage() {
 	return null
 }
 
-ipcMain.handle('saveImageFromClipboard', async (event, contextPath) => {
->>>>>>> main
+ipcMain.handle('saveImageFromClipboard', async (event, contextPath, attachmentRules) => {
 	try {
 		const nativeImage = await readClipboardImage()
 		const image = nativeImage.toPNG()
