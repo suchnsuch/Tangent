@@ -24,18 +24,18 @@ const pathDefinition: SettingDefinition<string> = {
 }
 
 const attachmentModeDefinition: SettingDefinition<ResolveMode> = {
-	name: 'Creation Mode',
-	description: 'Determines how the new note is created.',
+	name: 'Attachment Rule',
+	description: 'Determines where the new pasted attachment is placed',
 	validValues: [
 		{
 			value: 'default',
 			displayName: 'Default',
-			description: 'absolute or relative path to the current note.'
+			description: 'Absolute or relative path to the current note.'
 		},
 		{
 			value: 'upward',
 			displayName: 'Search in Anscestors',
-			description: 'iteratively looks in the parent folder for the path.'
+			description: 'Iteratively looks in the parent folder for the path.'
 		}
 	],
 	defaultValue: 'default'
