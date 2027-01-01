@@ -134,7 +134,6 @@ function createNewStyle() {
 .overview {
 	padding: 0 2em;
 	font-size: 90%;
-	font-style: italic;
 }
 
 nav {
@@ -156,16 +155,20 @@ main {
 	border-radius: var(--inputBorderRadius);
 
 	display: flex;
+	align-items: center;
 	gap: .5em;
+
+	input {
+		font-size: 75%;
+	}
 
 	span {
 		flex-grow: 1;
 	}
 
 	button {
-		width: 20px;
-		height: 20px;
-		padding: 0;
+		display: flex;
+		align-items: center;
 	}
 }
 

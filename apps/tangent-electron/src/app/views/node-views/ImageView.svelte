@@ -4,6 +4,7 @@ import type { ImageViewState } from 'app/model/nodeViewStates'
 import WorkspaceFileHeader from 'app/utils/WorkspaceFileHeader.svelte'
 import { clamp } from 'common/utils'
 import { appendContextTemplate, type ContextMenuConstructorOptions } from 'app/model/menus'
+import { startDrag } from 'app/utils'
 
 export let state: ImageViewState
 export let editable: boolean = true
@@ -11,6 +12,8 @@ export let editable: boolean = true
 export let layout: 'fill' | 'auto' = 'fill'
 export let extraTop = 0
 export let extraBottom = 0
+
+export let onViewReady: () => void = null
 
 let container: HTMLElement
 
@@ -32,8 +35,13 @@ function onWheel(event: WheelEvent) {
 	}
 	else if ($zoom !== 1) { // Helps when in tangent view
 		event.preventDefault()
-		$panX = $panX + event.deltaX * -1 * (1/$zoom)
-		$panY = $panY + event.deltaY * -1 * (1/$zoom)
+		
+		// shift key changes direction
+		const dx = event.deltaX * -1 * (1/$zoom)
+		const dy = event.deltaY * -1 * (1/$zoom)
+
+		$panX = $panX + (event.shiftKey ? dy : dx)
+		$panY = $panY + (event.shiftKey ? dx : dy)
 	}
 }
 
@@ -46,9 +54,9 @@ function onKeydown(event: KeyboardEvent) {
 
 function mouseDown(event: MouseEvent) {
 
-	if (event.button === 0) {
-		event.preventDefault()
-	}
+	if (event.button !== 0) return
+	
+	event.preventDefault()
 
 	if (document.activeElement !== container) {
 		container.focus()
@@ -66,20 +74,19 @@ function mouseDown(event: MouseEvent) {
 	}
 	else {
 		dragging = true
-		const endDrag = () => {
-			dragging = false
-		}
-		document.addEventListener('mouseup', endDrag, { once: true })
-		document.addEventListener('mouseleave', endDrag, { once: true })
+		startDrag({
+			move: (event: PointerEvent) => {
+				$panX = $panX + event.movementX * (1/$zoom)
+				$panY = $panY + event.movementY * (1/$zoom)
+			},
+			end: () => {
+				dragging = false
+			}
+		})
 	}
 }
 
 function onMouseMove(event: MouseEvent) {
-	if (dragging) {
-		$panX = $panX + event.movementX * (1/$zoom)
-		$panY = $panY + event.movementY * (1/$zoom)
-	}
-
 	isHoveringControls = event.clientY > container.getBoundingClientRect().bottom - 100
 }
 
@@ -109,6 +116,10 @@ function onContextMenu(event: MouseEvent) {
 	appendContextTemplate(event, menu)
 }
 
+function onImageLoaded(event: Event) {
+	if (onViewReady) onViewReady()
+}
+
 </script>
 
 <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
@@ -129,6 +140,8 @@ function onContextMenu(event: MouseEvent) {
 		class:dragging
 		src={$file.cacheBustPath} alt={state.node.name}
 		style={`transform: scale(${$zoom}) translate(${$panX}px, ${$panY}px);`}
+		on:load={onImageLoaded}
+		on:error={onImageLoaded}
 		on:mousedown={mouseDown}/>
 	{#if isTransformed || isHoveringControls}
 		<div class="controls" transition:fly={{ y: 100 }}

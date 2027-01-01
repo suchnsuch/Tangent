@@ -1,6 +1,6 @@
 import { FocusLevel } from 'common/dataTypes/TangentInfo'
 import type Workspace from '../Workspace'
-import Command from './Command'
+import Command, { type CommandContext } from './Command'
 import CommandAction from './CommandAction'
 import ChangeCurrentFileCommand from './ChangeCurrentFile'
 import CloseFileCommand from './CloseFile'
@@ -36,11 +36,15 @@ import { InlineFormatCommand, NoteLinePrefixCommand, SearchNoteCommand, ShiftNot
 import { isMac } from 'common/platform'
 import { NativeCommand } from './NativeCommand'
 import { OpenDocumentationCommand } from './OpenDocumentation'
-import { DeleteSidebarItem, RenameSidebarItem } from './SidebarCommands'
+import { DeleteSidebarItem, FocusSidebarItem, RenameSidebarItem } from './SidebarCommands'
 import { CopyFileToClipboardCommand, UpdateFileFromClipboardCommand } from './CopyFileToClipboard'
 import { OpenDetailsCommand } from './DetailCommands'
 import { OpenPaneSettingsCommand } from './PaneSettingsCommands'
-export { Command, CommandAction, type WorkspaceCommand }
+import { CopyAbsolutePathCommand, CopyRelativePathCommand } from './CopyPath'
+import { ToggleCheckboxCommand } from './ToggleCheckboxCommand.ts'
+import { toTitleCase } from 'common/stringUtils'
+import { highlightEmojiToClassDescriptor } from 'common/markdownModel/formatting'
+export { Command, CommandAction, type WorkspaceCommand, type CommandContext }
 
 type LiteralCommands = ReturnType<typeof createAllCommands>
 type GenericCommands = {
@@ -50,6 +54,23 @@ type GenericCommands = {
 export type WorkspaceCommands = LiteralCommands & GenericCommands
 
 function createAllCommands(workspace: Workspace) {
+	function massageKind(kind: string) {
+		if (kind === 'circle') return 'round'
+		return kind
+	}
+
+	function toggleColorfulHighlightGenerator(marker: string) {
+		const descriptor = highlightEmojiToClassDescriptor(marker) ?? ''
+		const [color, kind] = descriptor.split(' ')
+		const massagedKind = massageKind(kind)
+		return new InlineFormatCommand(workspace, {
+			label: toTitleCase(`${marker} ${massagedKind} ${color} Highlight`),
+			tooltip: `Toggle whether the selected text has a ${massagedKind} ${color} highlight.`,
+			formattingCharacters: () => marker,
+			attributePredicate: attr => attr?.highlight === descriptor || null
+		})
+	}
+
 	return {
 
 		openWorkspace: new OpenWorkspaceCommand(workspace),
@@ -118,6 +139,8 @@ function createAllCommands(workspace: Workspace) {
 		duplicateNode: new DuplicateNodeCommand(workspace),
 		deleteNode: new DeleteNodeCommand(workspace),
 
+		copyAbsolutePath: new CopyAbsolutePathCommand(workspace, { shortcut: 'Mod+Shift+C' }),
+		copyRealtivePath: new CopyRelativePathCommand(workspace, { shortcut: 'Mod+Alt+C' }),
 		copyFileToClipboard: new CopyFileToClipboardCommand(workspace),
 		updateFileFromClipboard: new UpdateFileFromClipboardCommand(workspace),
 
@@ -183,6 +206,7 @@ function createAllCommands(workspace: Workspace) {
 			shortcut: isMac ? 'Mod+R' : 'F2'
 		}),
 		deleteSidebarItem: new DeleteSidebarItem(workspace, { shortcut: 'Mod+Backspace' }),
+		focusSidebarItem: new FocusSidebarItem(workspace, { shortcut: 'Mod+J' }),
 
 
 		// Maps
@@ -249,6 +273,21 @@ function createAllCommands(workspace: Workspace) {
 			formattingCharacters: () => '==',
 			attributePredicate: attr => attr?.highlight
 		}),
+		toggleCircleGrayHighlight: toggleColorfulHighlightGenerator('⚪'),
+		toggleSquareGrayHighlight: toggleColorfulHighlightGenerator('⬜'),
+		toggleCircleYellowHighlight: toggleColorfulHighlightGenerator('🟡'),
+		toggleSquareYellowHighlight: toggleColorfulHighlightGenerator('🟨'),
+		toggleCircleRedHighlight: toggleColorfulHighlightGenerator('🔴'),
+		toggleSquareRedHighlight: toggleColorfulHighlightGenerator('🟥'),
+		toggleCircleOrangeHighlight: toggleColorfulHighlightGenerator('🟠'),
+		toggleSquareOrangeHighlight: toggleColorfulHighlightGenerator('🟧'),
+		toggleCircleGreenHighlight: toggleColorfulHighlightGenerator('🟢'),
+		toggleSquareGreenHighlight: toggleColorfulHighlightGenerator('🟩'),
+		toggleCircleBlueHighlight: toggleColorfulHighlightGenerator('🔵'),
+		toggleSquareBlueHighlight: toggleColorfulHighlightGenerator('🟦'),
+		toggleCirclePurpleHighlight: toggleColorfulHighlightGenerator('🟣'),
+		toggleSquarePurpleHighlight: toggleColorfulHighlightGenerator('🟪'),
+		
 		toggleInlineCode: new InlineFormatCommand(workspace, {
 			label: 'Inline Code',
 			tooltip: 'Toggles whether the selected text is rendered as code.',
@@ -267,6 +306,7 @@ function createAllCommands(workspace: Workspace) {
 		toggleMDLink: new ToggleMarkdownLinkCommand(workspace, {
 			shortcut: 'Mod+K'
 		}),
+		toggleCheckbox: new ToggleCheckboxCommand(workspace),
 
 		setHeader1: new NoteLinePrefixCommand(workspace, {
 			shortcut: 'Mod+1',

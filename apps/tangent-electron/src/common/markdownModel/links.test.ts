@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { StructureType } from 'common/indexing/indexTypes'
-import { createContentIdMatcher, matchMarkdownLink, matchWikiLink } from './links'
+import { createContentIdMatcher, getMediaCustomizationsFromText, linkTextFromLink, matchMarkdownLink, matchWikiLink } from './links'
+import { safeHeaderLine } from './header'
 
 describe('Wiki Links', () => {
 	it('Should work for the basics', () => {
@@ -175,7 +176,8 @@ describe('Wiki Links', () => {
 				start: 0,
 				end: 15,
 				form: 'wiki',
-				href: 'Unclosed Link'
+				href: 'Unclosed Link',
+				complete: false
 			})
 		})
 
@@ -185,7 +187,8 @@ describe('Wiki Links', () => {
 				start: 0,
 				end: 15,
 				form: 'wiki',
-				href: 'Unclosed link'
+				href: 'Unclosed link',
+				complete: false
 			})
 		})
 	})
@@ -357,6 +360,32 @@ describe('Markdown Links', () => {
 	})
 })
 
+describe('Link Text From Link', () => {
+	describe('Markdown', () => {
+		it('Does the basics', () => {
+			expect(linkTextFromLink({
+				form: 'md',
+				text: 'text',
+				href: 'href'
+			})).toEqual('[text](href)')
+		})
+		it('Wraps hrefs with spaces in <>', () => {
+			expect(linkTextFromLink({
+				form: 'md',
+				text: 'text',
+				href: 'my cool/place to go'
+			})).toEqual('[text](<my cool/place to go>)')
+
+			expect(linkTextFromLink({
+				form: 'md',
+				text: 'text',
+				href: 'href',
+				content_id: 'id with space'
+			})).toEqual('[text](<href#id with space>)')
+		})
+	})
+})
+
 describe('Content ID Matching', () => {
 	it('Can use varying header id forms to match header text', () => {
 		expect('My Header'.match(createContentIdMatcher('My Header'))).toBeTruthy()
@@ -368,8 +397,44 @@ describe('Content ID Matching', () => {
 		expect('My Long Header'.match(createContentIdMatcher('my-long_header'))).toBeTruthy()
 	})
 
+	it('Can match to adjacent space-like items', () => {
+		expect('My - Separated Header'.match(createContentIdMatcher('My - Separated Header'))).toBeTruthy()
+		expect('My - Separated Header'.match(createContentIdMatcher('My-Separated-Header'))).toBeTruthy()
+		expect('My - Separated Header'.match(createContentIdMatcher('my_separated_header'))).toBeTruthy()
+	})
+
+	it('Trims padded wiki link header ids before matching safe header lines', () => {
+		const link = matchWikiLink('[[note#My Header | label]]')
+		const matcher = createContentIdMatcher(link.content_id)
+
+		expect(safeHeaderLine('## My Header').match(matcher)).toBeTruthy()
+	})
+
 	it('Only hits entire names', () => {
 		expect('My Header'.match(createContentIdMatcher('My'))).toBeFalsy()
 		expect('My'.match(createContentIdMatcher('My-header'))).toBeFalsy()
+		expect(' My Header '.match(createContentIdMatcher('My Header'))).toBeFalsy()
+	})
+
+	it('Can select ids with parenthesis', () => {
+		expect('My (Parenthetical) Header'.match(createContentIdMatcher('My (Parenthetical) Header'))).toBeTruthy()
+	})
+})
+
+describe('Link Text Media Customizations', () => {
+	it('Can pull a number as a width', () => {
+		expect(getMediaCustomizationsFromText('45')).toEqual({ width: 45 })
+		expect(getMediaCustomizationsFromText(' 45 ')).toEqual({ width: 45 })
+	})
+	it('Can pull two numbers as a width and height', () => {
+		expect(getMediaCustomizationsFromText('50x60')).toEqual({ width: 50, height: 60 })
+	})
+	it('Can pull a left/right float', () => {
+		expect(getMediaCustomizationsFromText('left')).toEqual({ float: 'left' })
+		expect(getMediaCustomizationsFromText('right')).toEqual({ float: 'right' })
+	})
+
+	it('Does not pull numbers from complex text', () => {
+		expect(getMediaCustomizationsFromText('3050-60-10')).toEqual({})
 	})
 })

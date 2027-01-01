@@ -1,5 +1,5 @@
 <script lang="ts">
-import { getContext, onDestroy, tick } from 'svelte'
+import { getContext, onDestroy, tick, untrack, type Snippet } from 'svelte'
 import {
 	DecorateEvent,
 	type DecorationsModule,
@@ -15,7 +15,7 @@ import {
 
 import { wait } from '@such-n-such/core'
 
-import type Workspace from "app/model/Workspace";
+import type Workspace from "app/model/Workspace"
 import type NoteFile from 'app/model/NoteFile'
 
 import MarkdownEditor from './MarkdownEditor'
@@ -27,42 +27,42 @@ import AutoCompleteMenu from '../autocomplete/AutoCompleteMenu.svelte'
 import WikiLinkAutocompleteMenu from '../autocomplete/WikiLinkAutocompleteMenu.svelte'
 import type { FileLoadState } from 'app/model/File'
 import { FocusLevel } from 'common/dataTypes/TangentInfo'
-import { type HrefFormedLink, StructureType } from 'common/indexing/indexTypes'
-import type { ConnectionInfo } from 'common/indexing/indexTypes'
+import { StructureType } from 'common/indexing/indexTypes'
 import { areLineArraysOpTextEquivalent, type EditInfo, getEditInfo, getRangeWhile, rangesAreEquivalent, stripLineAttributes } from 'common/typewriterUtils'
-import { scrollTo } from 'app/utils';
-import { getLinkDirectionFromEvent, type KeyboardExitCallback, type NavigationCallback, type NavigationData, type ViewReadyCallback } from 'app/events'
-import WorkspaceFileHeader from 'app/utils/WorkspaceFileHeader.svelte';
-import { TangentLink } from './t-link';
-import { appendContextTemplate, type ContextMenuConstructorOptions } from 'app/model/menus';
-import { getInitialSelection } from 'common/markdownModel';
-import { marginToAxis, type ScrollToCallback, type ScrollToOptions } from 'app/utils/scrollto';
-import { resolveLink } from 'common/markdownModel/links';
-import type { Annotation } from 'common/nodeReferences';
+import { scrollTo } from 'app/utils'
+import { getLinkDirectionFromEvent } from 'app/events'
+import WorkspaceFileHeader from 'app/utils/WorkspaceFileHeader.svelte'
+import { TangentLink } from './t-link'
+import { appendContextTemplate, type ContextMenuConstructorOptions } from 'app/model/menus'
+import { getInitialSelection } from 'common/markdownModel'
+import { marginToAxis, type ScrollToOptions } from 'app/utils/scrollto'
+import { resolveLink } from 'common/markdownModel/links'
+import type { Annotation } from 'common/nodeReferences'
 import { ForwardingStore, subscribeUntil } from 'common/stores'
-import type { NoteViewState } from 'app/model/nodeViewStates';
-import { getActiveSentenceRange } from 'common/markdownModel/line';
-import paths from 'common/paths';
-import TagAutocompleter from '../autocomplete/TagAutocompleter';
-import TagAutocompleteMenu from '../autocomplete/TagAutocompleteMenu.svelte';
-import { getPixelValue, smoothScrollTime } from 'app/utils/style';
-import UnicodeAutocompleter from '../autocomplete/UnicodeAutocompleter';
-import UnicodeAutocompleteMenu from '../autocomplete/UnicodeAutocompleteMenu.svelte';
-import CodeBlockAutocompleter from '../autocomplete/CodeBlockAutoCompleter';
-import CodeBlockAutocompleteMenu from '../autocomplete/CodeBlockAutocompleteMenu.svelte';
-import { handleIsNode } from 'app/model/NodeHandle';
-import { revealContentAroundRange } from './editorModule';
-import { fly } from 'svelte/transition';
-import { derived } from 'svelte/store';
-import { EmbedFile } from 'app/model';
-import LineGutterLeft from './LineGutterLeft.svelte';
-import LineGutterRight from './LineGutterRight.svelte';
-import { dropTooltip, requestTooltip, type TooltipConfig } from 'app/utils/tooltips';
-import YamlTooltip from './YamlTooltip.svelte';
-import TemplateTokenTooltip from './TemplateTokenTooltip.svelte';
-import TemplateTokenAutocompleter from '../autocomplete/TemplateTokenAutocompleter';
-import TemplateTokenAutocompleteMenu from '../autocomplete/TemplateTokenAutocompleteMenu.svelte';
-    import type { AttachmentRuleDefinition } from 'common/settings/AttachmentRule';
+import type { NoteViewState } from 'app/model/nodeViewStates'
+import { getActiveSentenceRange } from 'common/markdownModel/line'
+import paths from 'common/paths'
+import TagAutocompleter from '../autocomplete/TagAutocompleter'
+import TagAutocompleteMenu from '../autocomplete/TagAutocompleteMenu.svelte'
+import { getPixelValue, smoothScrollTime } from 'app/utils/style'
+import UnicodeAutocompleter from '../autocomplete/UnicodeAutocompleter'
+import UnicodeAutocompleteMenu from '../autocomplete/UnicodeAutocompleteMenu.svelte'
+import CodeBlockAutocompleter from '../autocomplete/CodeBlockAutoCompleter'
+import CodeBlockAutocompleteMenu from '../autocomplete/CodeBlockAutocompleteMenu.svelte'
+import { handleIsNode } from 'app/model/NodeHandle'
+import { revealContentAroundRange } from './editorModule'
+import { fly } from 'svelte/transition'
+import { derived } from 'svelte/store'
+import { EmbedFile } from 'app/model'
+import LineGutterLeft from './LineGutterLeft.svelte'
+import LineGutterRight from './LineGutterRight.svelte'
+import { dropTooltip, requestTooltip, type TooltipConfig } from 'app/utils/tooltips'
+import YamlTooltip from './YamlTooltip.svelte'
+import TemplateTokenTooltip from './TemplateTokenTooltip.svelte'
+import TemplateTokenAutocompleter from '../autocomplete/TemplateTokenAutocompleter'
+import TemplateTokenAutocompleteMenu from '../autocomplete/TemplateTokenAutocompleteMenu.svelte'
+import type { NodeViewProps } from 'app/views/node-views/nodeView'
+import type { AttachmentRuleDefinition } from 'common/settings/AttachmentRule';
 
 // Technically, this just needs to exist _somewhere_. Putting it here because of the svelte dependency
 // Force the use of the variable so that it is included in the bundle
@@ -83,85 +83,111 @@ const {
 	contentSpellCheck
 } = workspace.settings
 
-const editor = new MarkdownEditor(workspace)
+type NoteEditorProps = {
+	state: Pick<NoteViewState, 'note'> & Partial<NoteViewState>
 
-let headerElement: HTMLElement
-let headerEditElement: HTMLElement
-let editorElement: HTMLElement
+	editable?: boolean
+	/** Wether to automatically provide buffer space below content so that it can be scrolled to the top. */
+	allowOverscroll?: boolean
+	/** Disable to have any annotation-based scrolling jump immediately to its target location. */
+	smoothScrollOnInit?: boolean
+	/** A header override for the editor */
+	header?: Snippet
+	/** Whether the note header remains at the top of the note while scrolling. */
+	fixedTitle?: boolean
+	/** Whether the header shows the node type. */
+	showHeaderIcon?: boolean
+} & NodeViewProps
 
-export let state: Pick<NoteViewState, 'note'> & Partial<NoteViewState>
+let {
+	state: noteState, // Renamed to avoid $state() collision
 
-export let isCurrent: boolean = false
+	editable = true,
+	allowOverscroll = true,
+	smoothScrollOnInit = true,
+	header,
+	showHeaderIcon = false,
+	fixedTitle,
 
-export let layout: 'fill' | 'auto' = 'fill'
-export let background: 'auto' | 'none' = 'auto'
-export let allowOverscroll = true
-export let editable: boolean = true
-export let focusLevel: FocusLevel = FocusLevel.Thread
+	isCurrent = false,
+	focusLevel = FocusLevel.Thread,
+	layout = 'fill',
+	background = 'auto',
+	extraTop = 0,
+	extraBottom = 0,
 
-export let extraTop: number = 0
-export let extraBottom: number = 0
+	onNavigate,
+	onViewReady,
+	onScrollRequest,
+	onKeyboardExit
+	
+} : NoteEditorProps = $props()
 
-export let fixedTitle: boolean = null
-export let showHeaderIcon = false
+const editor = new MarkdownEditor(workspace, {
+	// svelte-ignore state_referenced_locally
+	slice: noteState?.slice
+})
 
-export let onNavigate: NavigationCallback = null
-export let onViewReady: ViewReadyCallback = null
-export let onScrollRequest: ScrollToCallback = null
-export let onKeyboardExit: KeyboardExitCallback = null
-
-let container: HTMLElement
+let headerElement: HTMLElement = $state()
+let headerEditElement: HTMLElement = $state()
+let editorElement: HTMLElement = $state()
+let container: HTMLElement = $state()
 
 let _lastFile: NoteFile
 let _lastFileLoadState: FileLoadState = null
 
-let effectiveExtraTop = extraTop
+// svelte-ignore state_referenced_locally
+let effectiveExtraTop = $state(extraTop)
+// svelte-ignore state_referenced_locally
 let lastExtraTop = extraTop
-let effectiveExtraBottom = extraBottom
+// svelte-ignore state_referenced_locally
+let effectiveExtraBottom = $state(extraBottom)
 
+// svelte-ignore state_referenced_locally
 let lastFocusLevel = focusLevel
 
-let isInitializing = false
+let hasInitializedSelection = false
 let allowSelectionScroll = true
 let saveTimeout = null
-let hasSelection = false
-let justScrolled = true
-let editorIsFocused = false
+let hasSelection = $state(false)
+let justScrolled = $state(true)
+let editorIsFocused = $state(false)
 
 let selectEndEnabled = true
 let isEditorMouseDown = false
 let mouseDownX = 0
 let mouseDownY = 0
 
-$: note = state.note
+let note = $derived(noteState.note)
 
 let annotationHighlightTimeout: number = null
-let allowAnnotationReactions = true // A flag that automatically shifts annotations when content is edited
+let allowAnnotationReactions = 1 // A flag that automatically shifts annotations when content is edited
 let ignoreNextAnnotationUpdate = false
 const annotations = new ForwardingStore<Annotation[]>([])
 const annotationIndex = new ForwardingStore<number>(-1)
-$: annotations.forwardFrom(state.annotations)
-$: annotationIndex.forwardFrom(state.annotationIndex)
-$: updateAnnotations($annotations, $annotationIndex)
+$effect(() => annotations.forwardFrom(noteState.annotations))
+$effect(() => annotationIndex.forwardFrom(noteState.annotationIndex))
 
-$: focusing = workspace.viewState.focusing
-$: if (isCurrent) {
-	$focusing = (focusLevel >= FocusLevel.Paragraph) && (layout !== 'fill' || hasSelection && !justScrolled)
-}
+let focusing = $derived(workspace.viewState.focusing)
+$effect(() => {
+	if (isCurrent) {
+		$focusing = (focusLevel >= FocusLevel.Paragraph) && (layout !== 'fill' || hasSelection && !justScrolled)
+	}
+})
 
-$: showSpellCheck = determineSpellCheck(isCurrent, $contentSpellCheck)
-function determineSpellCheck(isCurrent: boolean, setting: 'never'|'editing'|'always') {
-	if (setting === 'never') return false
-	if (setting === 'always') return true
+let showSpellCheck = $derived.by(() => {
+	if ($contentSpellCheck === 'never') return false
+	if ($contentSpellCheck === 'always') return true
 	return isCurrent
-}
+})
 
-$: virtual = $note.meta?.virtual
+let virtual = $derived($note.meta?.virtual)
 
-$: willFixTitle = (fixedTitle ?? $fixedTitleSetting)
+let willFixTitle = $derived(fixedTitle ?? $fixedTitleSetting)
 
-let fallbackErrors: Error[] = null
+let fallbackErrors: Error[] = $state(null)
 
+// svelte-ignore state_referenced_locally
 editor.enabled = editable
 editor.on('root', onEditorRoot)
 editor.on('change', onEditorChange)
@@ -180,9 +206,9 @@ function onEditorRoot() {
 
 	editor.modules.tangent?.setNotePath(note.path)
 
-	if (state?.scrollY && layout === 'fill') {
+	if (noteState?.scrollY && layout === 'fill') {
 		wait().then(() => {
-			subscribeUntil(state.scrollY, scroll => {
+			subscribeUntil(noteState.scrollY, scroll => {
 				if (typeof scroll === 'number') {
 					if (container) {
 						container.scrollTop = scroll
@@ -193,12 +219,12 @@ function onEditorRoot() {
 		})
 	}
 
-	if (state?.collapsedLines) {
-		subscribeUntil(derived([state.note, state.noteViewInfo], stores => stores), ([note, info]) => {
+	if (noteState?.collapsedLines) {
+		subscribeUntil(derived([noteState.note, noteState.noteViewInfo], stores => stores), ([note, info]) => {
 			if (note.isReady && info) {
 				// Delay so that any render pass is complete
 				tick().then(() => {
-					editor.collapsingSections.setCollapsedStateStore(state.collapsedLines)	
+					editor.collapsingSections.setCollapsedStateStore(noteState.collapsedLines)	
 				})
 				return true
 			}
@@ -207,7 +233,7 @@ function onEditorRoot() {
 
 	if (isCurrent) {
 		tick().then(() => {
-			if (state.selection.value && !editor.doc.selection) {
+			if (noteState.selection.value && !editor.doc.selection) {
 				resumeFocus()
 			}
 		})
@@ -217,8 +243,8 @@ function onEditorRoot() {
 		smartParagraphBreaks.subscribe(v => editor.modules.tangent?.setSmartParagraphBreaks(v))
 	)
 
-	if (state.editor === null) {
-		state.editor = editor
+	if (noteState.editor === null) {
+		noteState.editor = editor
 	}
 }
 
@@ -241,8 +267,8 @@ onDestroy(() => {
 		editor.destroy()
 	}
 
-	if (state.editor) {
-		state.editor = null
+	if (noteState.editor) {
+		noteState.editor = null
 	}
 
 	for (const unsub of unsubs) {
@@ -271,7 +297,13 @@ function disableFallbackMode() {
 	})
 }
 
-$: updateExtraSpace(extraTop, extraBottom, focusLevel, container)
+$effect(() => {
+	const et = extraTop
+	const eb = extraBottom
+	const fl = focusLevel
+	const ct = container
+	untrack(() => updateExtraSpace(et, eb, fl, ct))
+})
 function updateExtraSpace(et?, eb?, fl?, ct?) {
 	effectiveExtraTop = extraTop
 	effectiveExtraBottom = extraBottom
@@ -316,7 +348,10 @@ function updateExtraSpace(et?, eb?, fl?, ct?) {
 	lastExtraTop = effectiveExtraTop
 }
 
-$: onFileChanged($note)
+$effect(() => {
+	const n = $note
+	untrack(() => onFileChanged(n))
+})
 function onFileChanged(note: NoteFile) {
 	let skipLineCheck = false
 	if (note !== _lastFile) {
@@ -372,11 +407,11 @@ function onFileChanged(note: NoteFile) {
 
 		try {
 			if (editable) {
-				isInitializing = true
-				allowAnnotationReactions = false
+				hasInitializedSelection = false
+				allowAnnotationReactions--
 				editor.set(textDocument, Source.api)
-				allowAnnotationReactions = true
-				isInitializing = false
+				allowAnnotationReactions++
+				hasInitializedSelection = true
 			}
 			else {
 				editor.set(textDocument, Source.api)
@@ -400,10 +435,14 @@ function onFileChanged(note: NoteFile) {
 	if (!_lastFileLoadState) _lastFileLoadState = 'unloaded'
 }
 
-$: initializeSelection(headerEditElement, editorElement)
+$effect(() => {
+	const h = headerEditElement
+	const e = editorElement
+	untrack(() => initializeSelection(h, e))
+})
 function initializeSelection(_h?, _e?) {
-	isInitializing = true
 	if (note && headerEditElement && editorElement && isCurrent) {
+		hasInitializedSelection = false
 		if (note.loadState === 'new') {
 			getSelection().selectAllChildren(headerEditElement)
 			headerEditElement.focus()
@@ -418,10 +457,15 @@ function initializeSelection(_h?, _e?) {
 		if (!editable) {
 			editorElement.removeAttribute('contenteditable')
 		}
+		hasInitializedSelection = true
 	}
-	isInitializing = false
 }
 
+$effect(() => {
+	const a = $annotations
+	const i = $annotationIndex
+	untrack(() => updateAnnotations(a, i))
+})
 function updateAnnotations(annotations: Annotation[], index=0) {
 
 	if (!editor._root || !note.isReady) {
@@ -433,13 +477,16 @@ function updateAnnotations(annotations: Annotation[], index=0) {
 		window.clearTimeout(annotationHighlightTimeout)
 
 		if (allowAnnotationReactions && !ignoreNextAnnotationUpdate) {
-			allowAnnotationReactions = false
+			allowAnnotationReactions--
 
 			if (index < 0 || index >= annotations.length) {
 				index = 0
 			}
 
-			annotationHighlightTimeout = window.setTimeout(() => {
+			const useSmoothScroll = hasInitializedSelection || smoothScrollOnInit
+
+			const applyScroll = () => {
+				if (!container) return
 				const annotation = annotations[index]
 				const range: EditorRange = [annotation.start, annotation.end]
 				const bounds = editor.getBounds(range)
@@ -449,18 +496,23 @@ function updateAnnotations(annotations: Annotation[], index=0) {
 				const bufferHeight = containerRect.height * .2
 				
 				if (containerRect.top + bufferHeight > bounds.top || containerRect.bottom - bufferHeight < bounds.bottom) {
-					centerOnEditorRange(range, smoothScrollTime)
+					centerOnEditorRange(range, useSmoothScroll ? smoothScrollTime : 0)
 				}
-			}, 100)
+			}
+
+			if (useSmoothScroll) {
+				annotationHighlightTimeout = window.setTimeout(applyScroll, 100)
+			}
+			else applyScroll()
 
 			const selection = annotations[index].end
-			if (document.activeElement === editorElement || (isCurrent && isInitializing)) {
+			if (document.activeElement === editorElement || (isCurrent && !hasInitializedSelection)) {
 				editor.select(selection)
 			}
-			else if (state.selection) {
-				state.selection.set([selection, selection])
+			else if (noteState.selection) {
+				noteState.selection.set([selection, selection])
 			}
-			allowAnnotationReactions = true
+			allowAnnotationReactions++
 		}
 	}
 
@@ -498,11 +550,18 @@ function centerOnEditorRange(range: EditorRange, scrollTime?: number) {
 function ensureRangeInView(range: EditorRange, buffer=50, scrollTime?: number) {
 	if (!container || !editor) return
 
+	function getMode(range: EditorRange) {
+		if (range[0] === range[1]) return 'show'
+		if (range[0] < range[1]) return 'show-end'
+		return 'show-start'
+	}
+
 	setScrollTo({
 		container,
 		target: editor.getBounds(range),
 		duration: scrollTime,
-		marginY: buffer
+		marginY: buffer,
+		modeY: getMode(range)
 	})
 }
 
@@ -511,7 +570,7 @@ function onEditorChange(changeEvent: EditorChangeEvent) {
 	// Manage annotation interactions
 	const annos = $annotations
 	if (allowAnnotationReactions && annos && annos.length) {
-		allowAnnotationReactions = false
+		allowAnnotationReactions--
 
 		let editInfo: EditInfo = null
 		let invalidChange = false
@@ -541,7 +600,7 @@ function onEditorChange(changeEvent: EditorChangeEvent) {
 
 				if (editable && !contentChanged
 					&& typeof annotation.data === 'object' && 'href' in annotation.data
-					&& !rangesAreEquivalent(editor.doc.selection, state.selection.value)
+					&& !rangesAreEquivalent(editor.doc.selection, noteState.selection.value)
 				) {
 					// Remove link-based annotations when selection change
 					edited = true
@@ -576,23 +635,23 @@ function onEditorChange(changeEvent: EditorChangeEvent) {
 
 		if (invalidChange || edited) {
 			ignoreNextAnnotationUpdate = true
-			state.setAnnotations(newAnnotations)
+			noteState.setAnnotations(newAnnotations)
 		}
 		
-		allowAnnotationReactions = true
+		allowAnnotationReactions++
 	}
 
 	if (editable) {
 		let selectionChanged = false
 		if (editor.doc.selection) {
-			if (!rangesAreEquivalent(editor.doc.selection, state.selection.value)) {
+			if (!rangesAreEquivalent(editor.doc.selection, noteState.selection.value)) {
 				selectionChanged = true
-				state.selection.set(editor.doc.selection)
+				noteState.selection.set(editor.doc.selection)
 			}
 			
-			if (state.scrollY.value && container?.scrollTop) {
+			if (noteState.scrollY.value && container?.scrollTop) {
 				wait().then(() => {
-					state.scrollY.set(container.scrollTop)
+					noteState.scrollY.set(container.scrollTop)
 				})
 			}
 		}
@@ -600,6 +659,8 @@ function onEditorChange(changeEvent: EditorChangeEvent) {
 		if (changeEvent.changedLines?.length > 0) {
 			// Only push updates to the note when real changes occur
 			note.lines = editor.doc.lines
+			// We don't want to change selection or scroll due to annotations when updating
+			ignoreNextAnnotationUpdate = true
 		}
 
 		if (changeEvent.change?.delta?.ops.length > 0 && note.meta?.virtual) {
@@ -607,8 +668,8 @@ function onEditorChange(changeEvent: EditorChangeEvent) {
 			note.realizeFile()
 		}
 
-		if (selectionChanged) {
-			if (container && focusLevel >= FocusLevel.Typewriter && !isEditorMouseDown) {
+		if (selectionChanged && !isEditorMouseDown) {
+			if (container && focusLevel >= FocusLevel.Typewriter) {
 				if (changeEvent.doc.selection) {
 					// Microtask means that layout is finished and the scroll appears to happen seemlessly
 					queueMicrotask(() => centerOnEditorRange(changeEvent.doc.selection))
@@ -624,7 +685,7 @@ function onEditorChange(changeEvent: EditorChangeEvent) {
 			}
 		}
 		
-		if (!isInitializing) {
+		if (hasInitializedSelection) {
 			hasSelection = changeEvent.doc.selection != null
 			justScrolled = false
 		}
@@ -647,7 +708,7 @@ function onEditorDecorate(event: DecorateEvent) {
 
 	if ($letCodeExpand) {
 		tick().then(() => {
-			updateCodeBlockSizing()
+			updateAllCodeBlockSizing()
 		})
 	}
 }
@@ -659,16 +720,29 @@ function applyFocusDecorations(doc: TextDocument) {
 	if (selection) {
 		let lines = doc.getLinesAt(selection)
 
+		let isValidLine: (line: Line) => boolean = null
+
 		if (lines.length && focusLevel === FocusLevel.Paragraph) {
-			// Extend focus to adjacent qualifying lines
-			function isValidLine(line: Line) {
+			isValidLine = (line: Line) => {
 				const attr = line.attributes
 				return (!attr.empty && !attr.whitespace)
 					|| attr.code
 					|| attr.front_matter
 					|| attr.math
 			}
+		}
+		else if (lines.length && focusLevel > FocusLevel.Paragraph) {
+			// These are always extended when in focus
+			isValidLine = (line: Line) => {
+				const attr = line.attributes
+				return attr.code
+					|| attr.front_matter
+					|| attr.math
+			}
+		}
 
+		if (isValidLine) {
+			// Extend focus to adjacent qualifying lines
 			const first = lines[0]
 			if (isValidLine(first)) {
 				const linesToAdd: Line[] = []
@@ -745,7 +819,7 @@ function applyAnnotations(event?: DecorateEvent) {
 
 		function applyAnnotation(annotation: Annotation, current: boolean) {
 			// Only display annotations targeting the content
-			if (annotation.target ?? 'content' !== 'content') return
+			if ((annotation.target ?? 'content') !== 'content') return
 			
 			let className = 'annotation'
 			if (current) {
@@ -803,16 +877,16 @@ function resumeFocus(arg?) {
 	}
 
 	if (headerEditElement !== document.activeElement && editorElement !== document.activeElement) {
-		console.log('Resuming focus to ', note.name, state.selection.value)
+		console.log('Resuming focus to ', note.name, noteState.selection.value)
 		
-		allowAnnotationReactions = false
+		allowAnnotationReactions--
 		editorElement?.focus({
 			preventScroll: true
 		})
-		if (!state.selection.value) {
+		if (!noteState.selection.value) {
 			editor.select(getInitialSelection(editor.doc))
 		}
-		allowAnnotationReactions = true
+		allowAnnotationReactions++
 	}
 }
 
@@ -821,7 +895,7 @@ function onNoteKeydown(event: KeyboardEventWithShortcut) {
 
 	if (event.modShortcut === 'Escape' && $annotations.length) {
 		event.preventDefault()
-		state.setAnnotations([])
+		noteState.setAnnotations([])
 		return
 	}
 
@@ -871,7 +945,7 @@ function onHeaderKeyExit(event: KeyboardEvent) {
 function navigationForward(event: NavigationEvent) {
 	const link = event.link
 	if (!link.href && link.content_id) {
-		if (state.highlightLink) state.highlightLink(link)
+		if (noteState.highlightLink) noteState.highlightLink(link)
 	}
 	else {
 		console.log('Navigation forward')
@@ -887,12 +961,12 @@ function onWheel(event: WheelEvent) {
 	if (!event.ctrlKey) {
 		justScrolled = true
 	}
-	if (state.scrollY && layout === 'fill') {
+	if (noteState.scrollY && layout === 'fill') {
 		// I would like to do this when the note is unmounted
 		// but that is not working for some reason
 		requestAnimationFrame(() => {
 			if (container) {
-				state.scrollY.set(container.scrollTop)
+				noteState.scrollY.set(container.scrollTop)
 			}
 		})
 	}
@@ -902,8 +976,8 @@ function onEditorFocus() {
 	editorIsFocused = true
 	// this allows clicks to bypass stored selection state while allowing
 	// focus shifts with the keyboard to restore selection state.
-	if (state.selection.value && !isEditorMouseDown) {
-		editor?.select(state.selection.value)
+	if (noteState.selection.value && !isEditorMouseDown) {
+		editor?.select(noteState.selection.value)
 	}
 }
 
@@ -928,6 +1002,7 @@ function onEditorMouseDown(event: MouseEvent) {
 }
 
 function onEditorMouseUp(event: MouseEvent) {
+	event.preventDefault()
 	isEditorMouseDown = false
 	if (focusLevel >= FocusLevel.Typewriter) {
 		if (editor.doc.selection) {
@@ -999,8 +1074,8 @@ function onEditorMouseOut(event: MouseEvent) {
 // Line gutter adornments //
 ///////////////////////////
 type LineTarget = { element: HTMLElement, index: number }
-let leftHoverdLineTarget: LineTarget = null
-let rightHoveredLineTarget: LineTarget = null
+let leftHoveredLineTarget: LineTarget = $state(null)
+let rightHoveredLineTarget: LineTarget = $state(null)
 
 function onMouseMove(event: MouseEvent) {
 
@@ -1021,8 +1096,8 @@ function onMouseMove(event: MouseEvent) {
 
 		if (event.clientY > lineBounds.top && event.clientY <= lineBounds.bottom) {
 			if (event.clientX > leftBound - 50 && event.clientX < lineBounds.left + 150) {
-				if (leftHoverdLineTarget?.element !== lineElement) {
-					leftHoverdLineTarget = {
+				if (leftHoveredLineTarget?.element !== lineElement) {
+					leftHoveredLineTarget = {
 						element: lineElement,
 						index: i
 					}
@@ -1043,12 +1118,12 @@ function onMouseMove(event: MouseEvent) {
 		}
 	}
 
-	if (clearLeft) leftHoverdLineTarget = null
+	if (clearLeft) leftHoveredLineTarget = null
 	if (clearRight) rightHoveredLineTarget = null
 }
 
 function onMouseLeave(event: MouseEvent) {
-	if (leftHoverdLineTarget) leftHoverdLineTarget = null
+	if (leftHoveredLineTarget) leftHoveredLineTarget = null
 	if (rightHoveredLineTarget) rightHoveredLineTarget = null
 }
 //// End ////
@@ -1073,17 +1148,23 @@ function onContextMenu(event: MouseEvent) {
 
 			if (typeof resolution === 'string') {
 				// Will need to handle this with the native system
-				menu.push({
-					label: `Open "${linkInfo.href}"`,
-					accelerator: 'CommandOrControl+Enter',
-					toolTip: 'Opens the linked item in the default app',
-					click: () => {
-						if (onNavigate) onNavigate({
-							link: linkInfo,
-							origin: note
-						})
+				menu.push(
+					{
+						label: `Open "${linkInfo.href}"`,
+						accelerator: 'CommandOrControl+Enter',
+						toolTip: 'Opens the linked item in the default app',
+						click: () => {
+							if (onNavigate) onNavigate({
+								link: linkInfo,
+								origin: note
+							})
+						}
+					},
+					{
+						command: workspace.commands.openInFileBrowser,
+						commandContext: { target: resolution }
 					}
-				})
+				)
 			}
 			else if (!Array.isArray(resolution)) {
 				// Tangent knows what this is
@@ -1152,6 +1233,20 @@ function onContextMenu(event: MouseEvent) {
 						})
 					}
 				}
+
+				menu.push(
+					{ type: 'separator' },
+					{
+						label: 'Open in Default Application',
+						click() {
+							workspace.api.file.openPath(resolution.path)
+						}
+					},
+					{
+						command: workspace.commands.openInFileBrowser,
+						commandContext: { target: resolution }
+					}
+				)
 			}
 		}
 		else if (linkState === 'untracked') {
@@ -1293,70 +1388,138 @@ function selectFromVerticalPosition(event?: MouseEvent) {
 let resizeTimeout = null
 let resizeObserver = new ResizeObserver(elements => {
 	if (resizeTimeout) clearTimeout(resizeTimeout)
-	resizeTimeout = setTimeout(() => updateCodeBlockSizing(), 200)
+	resizeTimeout = setTimeout(() => updateAllCodeBlockSizing(), 200)
 })
-$: if ($letCodeExpand && editorElement) {
-	resizeObserver.observe(editorElement)
-}
-else {
-	resizeObserver.disconnect()
-	// Burn down the styling
-	const codeWrappers = editorElement?.querySelectorAll('pre')
-	if (codeWrappers?.length) {
-		for (let i = 0; i < codeWrappers.length; i++) {
-			const pre = codeWrappers[i]
-			pre.style.marginLeft = ''
-			pre.style.marginRight = ''
+$effect(() => {
+	if ($letCodeExpand && container && editorElement) {
+		resizeObserver.observe(container)
+	}
+	else {
+		resizeObserver.disconnect()
+		// Burn down the styling
+		const codeWrappers = editorElement?.querySelectorAll('pre')
+		if (codeWrappers?.length) {
+			for (let i = 0; i < codeWrappers.length; i++) {
+				const pre = codeWrappers[i]
+				pre.style.marginLeft = ''
+				pre.style.marginRight = ''
+			}
 		}
+	}
+	return () => {
+		resizeObserver.disconnect()
+		if (resizeTimeout) clearTimeout(resizeTimeout)
+	}
+})
+
+type CodeBlockSizingContext = {
+	containerRect: DOMRect
+	editorContentWidth: number
+}
+
+function getCodeBlockSizingContext(): CodeBlockSizingContext {
+	if (!editorElement) return
+
+	const editorStyle = getComputedStyle(editorElement)
+	const editorContentWidth = editorElement.clientWidth - parseFloat(editorStyle.paddingLeft) - parseFloat(editorStyle.paddingRight)
+
+	return {
+		containerRect: container.getBoundingClientRect(),
+		editorContentWidth
 	}
 }
 
-function updateCodeBlockSizing() {
-	// Do code funkery
+// For the moment, this is unused, as the vdom nukes the margin every time it is applied
+function updateSelectedCodeBlockSizing() {
+	if (!editorElement) return
+	const selectedCodeLine = editorElement.querySelector('pre:not(.indented) .line[data-focus="focused"]')
+	if (!selectedCodeLine) return
+
+	const preElement = selectedCodeLine.closest('pre')
+	if (!preElement) return
+
+	const context = getCodeBlockSizingContext()
+	if (!context) return
+
+	updateCodeBlockSizing(preElement, context)
+}
+
+function updateAllCodeBlockSizing() {
 	const codeWrappers = editorElement?.querySelectorAll('pre:not(.indented)')
-	if (codeWrappers?.length) {
-		const containerRect = container.getBoundingClientRect()
+	if (!codeWrappers?.length) return
 
-		for (let i = 0; i < codeWrappers.length; i++) {
-			const pre = codeWrappers[i] as HTMLElement
-			if (pre.scrollWidth > pre.clientWidth || pre.clientWidth > editorElement.clientWidth || pre.clientWidth > containerRect.width) {
-				// I attempted multiple versions of caching here, but even a map of elements wasn't working correctly with the vdom malarky
-				// This is probably slower than all of those, but it's working.
-				// It may be that style hasn't recomputed even when properties have changed and so value are cached effectively?
-				const preStyle = getComputedStyle(pre)
-				const preMarginLeft = getPixelValue(preStyle.marginLeft)
-				const preMarginRight = getPixelValue(preStyle.marginRight)
+	const context = getCodeBlockSizingContext()
+	if (!context) return
 
-				// Need to revert the old margin
-				const baseWidth = pre.clientWidth + preMarginLeft + preMarginRight
+	for (let i = 0; i < codeWrappers.length; i++) {
+		updateCodeBlockSizing(codeWrappers[i] as HTMLElement, context)
+	}
+}
 
-				const maxWidth = containerRect.width - $noteFontSize * 2
+function updateCodeBlockSizing(pre: HTMLElement, context: CodeBlockSizingContext) {
+	if (pre.scrollWidth == pre.clientWidth && pre.clientWidth > context.editorContentWidth) {
+		if (pre.querySelector('.line[data-focus="focused"]')) {
+			const lines = pre.querySelectorAll('.line')
+			let largestWidth = 0
+			for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+				const line = lines[lineIndex]
+				const lineRect = line.getBoundingClientRect()
+				const lastChild = line.lastElementChild
+				if (lastChild) {
+					const lastChildRect = lastChild.getBoundingClientRect()
+					const lineWidth = lastChildRect.right - lineRect.left
+					if (lineWidth > largestWidth) {
+						largestWidth = lineWidth
+					}
+				}
+			}
 
-				const finalWidth = Math.min(pre.scrollWidth, maxWidth)
-				const difference = finalWidth - baseWidth
-				if (difference <= 0) continue
-
-				const offset = difference * .5
-				const margin = '-' + offset + 'px'
-				pre.style.marginLeft = margin
-				pre.style.marginRight = margin
+			if (largestWidth > 0 && largestWidth < context.editorContentWidth) {
+				pre.style.marginLeft = ''
+				pre.style.marginRight = ''
+				return
 			}
 		}
+	}
+	
+	if (pre.scrollWidth > pre.clientWidth || pre.clientWidth > context.editorContentWidth || pre.clientWidth > context.containerRect.width) {
+		
+		// I attempted multiple versions of caching here, but even a map of elements wasn't working correctly with the vdom malarky
+		// This is probably slower than all of those, but it's working.
+		// It may be that style hasn't recomputed even when properties have changed and so value are cached effectively?
+		const preStyle = getComputedStyle(pre)
+		// In the standard style, pre blocks have existing negative margin so that there is a border and text lines up
+		// This needs to be taken into account
+		const preMarginLeft = getPixelValue(preStyle.marginLeft)
+		const preMarginRight = getPixelValue(preStyle.marginRight)
+
+		// Need to revert the old margin
+		const baseWidth = pre.clientWidth + preMarginLeft + preMarginRight
+
+		const maxWidth = context.containerRect.width - $noteFontSize * 2
+
+		const finalWidth = Math.min(pre.scrollWidth, maxWidth)
+		const difference = finalWidth - baseWidth
+		if (difference <= 0) return
+
+		const offset = difference * .5
+		const margin = '-' + offset + 'px'
+		pre.style.marginLeft = margin
+		pre.style.marginRight = margin
 	}
 }
 
 </script>
 
-<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-<!-- svelte-ignore a11y-mouse-events-have-key-events -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main
-	on:mousedown={onMouseDown}
-	on:mouseup={selectFromVerticalPosition}
-	on:mousemove={onMouseMove}
-	on:mouseleave={onMouseLeave}
-	on:wheel={onWheel}
-	on:keydown={onNoteKeydown}
 	bind:this={container}
+	onmousedown={onMouseDown}
+	onmouseup={selectFromVerticalPosition}
+	onmousemove={onMouseMove}
+	onmouseleave={onMouseLeave}
+	onwheel={onWheel}
+	onkeydown={onNoteKeydown}
 	class={`noteEditor layout-${layout} background-${background} margins-${$margins}`}
 	class:editable={editable}
 	class:hangingHeaders={$hangingHeaders}
@@ -1367,25 +1530,31 @@ function updateCodeBlockSizing() {
 	style:--extraTop={extraTop + 'px'}
 >
 	<div class="extraTop" style={`height: ${effectiveExtraTop}px;`}></div>
-	<WorkspaceFileHeader
-		node={$note}
-		bind:headerElement
-		bind:headerEditElement
-		{editable}
-		preventMouseUpDefault={true}
-		showIcon={showHeaderIcon}
-		showExtension={false}
-		onKeyboardExit={onHeaderKeyExit}
+	{#if header}
+		<div bind:this={headerElement} class="headerContainer">
+			{@render header()}
+		</div>
+	{:else}
+		<WorkspaceFileHeader
+			node={$note}
+			bind:headerElement
+			bind:headerEditElement
+			{editable}
+			preventMouseUpDefault={true}
+			showIcon={showHeaderIcon}
+			showExtension={false}
+			onKeyboardExit={onHeaderKeyExit}
 		/>
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
+	{/if}
+	
 	<article
 		bind:this={editorElement}
 		use:asRoot={editor}
-		on:mousedown={onEditorMouseDown}
-		on:mouseup|preventDefault={onEditorMouseUp}
-		on:focus={onEditorFocus}
-		on:blur={onEditorBlur}
-		on:contextmenu={onContextMenu}
+		onmousedown={onEditorMouseDown}
+		onmouseup={onEditorMouseUp}
+		onfocus={onEditorFocus}
+		onblur={onEditorBlur}
+		oncontextmenu={onContextMenu}
 		class="note"
 		class:focusing={$focusing}
 		spellcheck={showSpellCheck}
@@ -1415,7 +1584,7 @@ function updateCodeBlockSizing() {
 			<TemplateTokenAutocompleteMenu {handler} />
 		{/if}
 	</AutoCompleteMenu>
-	<LineGutterLeft {editor} target={leftHoverdLineTarget} />
+	<LineGutterLeft {editor} target={leftHoveredLineTarget} />
 	<LineGutterRight {editor} target={rightHoveredLineTarget} />
 </main>
 
@@ -1437,7 +1606,7 @@ function updateCodeBlockSizing() {
 	<div>
 		<button
 			title="Attempt to re-enable the normal editing mode. This may fail."
-			on:click={disableFallbackMode}
+			onclick={disableFallbackMode}
 		>
 			Retry Normal Editing
 		</button>
@@ -1469,14 +1638,14 @@ main {
 	}
 
 	&.fixedTitle {
-		> :global(header) {
+		> :global(header), > .headerContainer {
 			position: sticky;
 			top: var(--extraTop);
 			z-index: 10;
 			background: linear-gradient(var(--noteBackgroundColor) 92%, transparent);
 		}
 
-		> :global(header::before) {
+		> :global(header::before), > .headerContainer::before {
 			content: "";
 			display: block;
 			height: var(--extraTop);

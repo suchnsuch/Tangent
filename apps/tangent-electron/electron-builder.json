@@ -4,7 +4,7 @@
 	"copyright": "Copyright © 2022 Taylor Hadden",
 
 	"generateUpdatesFilesForAllChannels": true,
-	"electronVersion": "42.1.0",
+	"electronVersion": "45.0.0",
 
 	"files": [
 		"node_modules/**/*",
@@ -14,28 +14,18 @@
 		{
 			"from": "__build",
 			"to": "__build",
-			"filter": ["**/*",
-				"!bundle/app.css", "!bundle/app.css.map"
-			]
-		},
-		{
-			"from": "__build/bundle",
-			"to": "static",
-			"filter": ["*.css", "*.css.map"]
+			"filter": ["**/*"]
 		}
 	],
 
 	"mac": {
 		"category": "public.app-category.productivity",
-		"hardenedRuntime": true,
-		"entitlements": "build/entitlements.mac.plist",
-		"entitlementsInherit": "build/entitlements.mac.plist",
 		"target": {
 			"target": "default",
 			"arch": "universal"
 		},
 		"icon": "build/Icon.icon",
-		"notarize": false,
+		"notarize": true,
 		"extendInfo": {
 			"CFBundleDocumentTypes": [
 				{
@@ -146,9 +136,8 @@
 		{
 			"provider": "s3",
 			"bucket": "suchnsuch-public",
-			"path": "/Tangent/Releases/"
+			"region": "us-east-2",
+			"path": "Tangent/Releases"
 		}
-	],
-
-	"afterSign": "build/notarize.js"
+	]
 }

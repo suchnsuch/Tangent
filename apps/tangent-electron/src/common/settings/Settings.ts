@@ -87,7 +87,7 @@ export default class Settings extends ObjectStore {
 		defaultValue: true
 	})
 
-	appearance = new Setting<string>({
+	appearance = new Setting({
 		name: 'Appearance',
 		description: 'Controls whether Tangent displays in light or dark mode.',
 		validValues: [
@@ -109,9 +109,9 @@ export default class Settings extends ObjectStore {
 		]
 	})
 
-	titlebar = new Setting<string>({
+	titlebar = new Setting({
 		name: 'Titlebar',
-		description: 'Controsl the appearance of the titlebars of Tangent\'s windows. (Requires restart.)',
+		description: 'Controls the appearance of the titlebars of Tangent\'s windows. (Requires restart.)',
 		validValues: [
 			{
 				value: 'system',
@@ -171,7 +171,7 @@ export default class Settings extends ObjectStore {
 		}
 	})
 
-	scrollBarWidth = new Setting<string>({
+	scrollBarWidth = new Setting({
 		name: 'Scroll Bar Width',
 		description: 'Determines the thickness of scroll bar handles.',
 		validValues: [
@@ -234,7 +234,7 @@ export default class Settings extends ObjectStore {
 		defaultValue: 'new'
 	})
 
-	noteLinkFollowBehavior = new Setting<string>({
+	noteLinkFollowBehavior = new Setting({
 		name: 'Link Following',
 		description: 'What keys need to be pressed when left clicking on a link to follow it.',
 		validValues: [
@@ -257,7 +257,7 @@ export default class Settings extends ObjectStore {
 	})
 
 	// Map
-	mapZoomScrollMode = new Setting<string>({
+	mapZoomScrollMode = new Setting({
 		name: 'Zoom & Pan',
 		description: 'Determines how the map zooms and pans. Panning is always possible by clicking & dragging.',
 		validValues: [
@@ -278,7 +278,7 @@ export default class Settings extends ObjectStore {
 
 	mapZoomSensitivity = new Setting<number>({
 		name: 'Zoom Sensitivity',
-		description: 'Affects how quickly the map zooms in response to input',
+		description: 'Affects how quickly the map zooms in response to input.',
 		defaultValue: .25,
 		range: {
 			min: .01,
@@ -308,12 +308,12 @@ export default class Settings extends ObjectStore {
 	// Sets
 	cardViewCardsHoldAltToScroll = new Setting<boolean>({
 		name: 'Cards Scroll With Alt',
-		description: 'When enabled, the content of cards in a card lens will not scroll unless you hold alt. When disabled, cards will always be scrollable',
+		description: 'When enabled, the content of cards in a card lens will not scroll unless you hold alt. When disabled, cards will always be scrollable.',
 		defaultValue: true
 	})
 
 	// Notes
-	noteMargins = new Setting<string>({
+	noteMargins = new Setting({
 		name: 'Margins',
 		description: 'Determines how much space is given around notes and note elements.',
 		defaultValue: 'normal',
@@ -375,6 +375,18 @@ export default class Settings extends ObjectStore {
 		defaultValue: 'vscode-dark'
 	})
 
+	noteCodeTabWidth = new Setting<number>({
+		name: 'Code Tab Width',
+		description: 'The width of a tab in a code block.',
+		defaultValue: 4,
+		range: {
+			min: 1,
+			max: 24,
+			softMax: 8,
+			step: 1
+		}
+	})
+
 	noteWidthMax = new Setting<number>({
 		name: 'Max Note Width',
 		description: 'Determines the maximum width of a note.',
@@ -426,6 +438,24 @@ export default class Settings extends ObjectStore {
 		defaultValue: true
 	})
 
+	defaultTodoCompleteChar = new Setting<'x' | '+'>({
+		name: 'Default Complete Todo Glyph',
+		description: 'The character applied to a checkbox when you toggled it completed.',
+		validValues: [
+			{
+				value: 'x',
+				displayName: '[x]',
+				description: 'The standard Markdown character used to indicate a completed task.'
+			},
+			{
+				value: '+',
+				displayName: '[+]',
+				description: 'An alternative that doesn\'t cause issues with right-to-left (RTL) languages.'
+			}
+		],
+		defaultValue: 'x'
+	})
+
 	linkCursor: Setting<string> = new Setting<string>(linkCursorDefinition)
 
 	// Attachments
@@ -437,7 +467,7 @@ export default class Settings extends ObjectStore {
 	})
 
 	// Files
-	dirtyIndicatorVisibility = new Setting<string>({
+	dirtyIndicatorVisibility = new Setting({
 		name: 'Show Dirty File Indicators',
 		description: 'Whether to show an indicator that a file is not yet saved.',
 		validValues: [
@@ -465,9 +495,9 @@ export default class Settings extends ObjectStore {
 	})
 	
 	// Links
-	linkAutocompleteForm = new Setting<'short' | 'full'>({
+	linkAutocompleteForm = new Setting({
 		name: 'Link Autocomplete',
-		description: 'How wikilinks will autocomplete',
+		description: 'How wikilinks will autocomplete.',
 		defaultValue: 'short',
 		validValues: [
 			{
@@ -487,6 +517,24 @@ export default class Settings extends ObjectStore {
 		name: 'Case Sensitive Links',
 		description: 'Whether the casing of wiki links must match the casing of note names for a link to resolve.',
 		defaultValue: false
+	})
+
+	startupBehavior = new Setting({
+		name: 'Startup Behavior',
+		description: 'What windows Tangent opens on startup.',
+		validValues: [
+			{
+				value: 'restore',
+				displayName: 'Restore',
+				description: 'Reopen the workspaces from the last session.'
+			},
+			{
+				value: 'select',
+				displayName: 'Select',
+				description: 'Show the workspace selection screen.'
+			}
+		],
+		defaultValue: 'restore'
 	})
 
 	rawLinksAutoEmbed = new Setting<boolean>({
@@ -557,7 +605,7 @@ export default class Settings extends ObjectStore {
 		defaultValue: true
 	})
 
-	filenameSpellCheck = new Setting<'never'|'editing'|'always'>({
+	filenameSpellCheck = new Setting({
 		name: 'Spell Check Filenames',
 		description: 'When and how Tangent should use spell check in filenames.',
 		validValues: [
@@ -580,7 +628,7 @@ export default class Settings extends ObjectStore {
 		defaultValue: 'editing'
 	})
 
-	contentSpellCheck = new Setting<'never'|'editing'|'always'>({
+	contentSpellCheck = new Setting({
 		name: 'Spell Check Content',
 		description: 'When and how Tangent should use spell check in note content.',
 		validValues: [
@@ -605,7 +653,7 @@ export default class Settings extends ObjectStore {
 	
 	spellCheckLanguages = new Setting<string, string[]>({
 		name: 'Additional Spell Check\nLanguages',
-		description: 'Languages that will be added to the spellchecker',
+		description: 'Languages that will be added to the spellchecker.',
 		defaultValue: []
 	})
 
@@ -655,7 +703,7 @@ export default class Settings extends ObjectStore {
 		name: 'Trash Deleted Items',
 		description: 'Whether or not deleted items should be sent to the OS trash/recycling bin.'
 			+ '\n\nIf deleting items causes issues, try disabling this setting.',
-		defaultValue: true
+		defaultValue: !isLinux
 	})
 
 	debug_ioQueue_enable = new Setting<boolean>({
@@ -687,7 +735,9 @@ export default class Settings extends ObjectStore {
 	})
 
 	constructor() {
-		super()
+		super({
+			applyToRawValues: true
+		})
 		this.setupObservables()
 	}
 }

@@ -32,6 +32,8 @@ export interface ContextMenuConstructorOptions extends MenuItemConstructorOption
 	/** @deprecated Use workspace commands instead */
 	accelerator?: string
 
+	icon?: string | string[]
+
 	submenu?: ContextMenuConstructorOptions[]
 }
 
@@ -232,7 +234,6 @@ export function buildMainMenu(workspace: Workspace): MenuItemConstructorOptions[
 			submenu: [
 				{ command: cmds.toggleBold },
 				{ command: cmds.toggleItalics },
-				{ command: cmds.toggleHighlight },
 				{ command: cmds.toggleInlineCode },
 				{ type: 'separator' },
 				{ command: cmds.setParagraph },
@@ -241,7 +242,9 @@ export function buildMainMenu(workspace: Workspace): MenuItemConstructorOptions[
 				{ command: cmds.setHeader3 },
 				{ command: cmds.setHeader4 },
 				{ command: cmds.setHeader5 },
-				{ command: cmds.setHeader6 }
+				{ command: cmds.setHeader6 },
+				{ type: 'separator' },
+				{ command: cmds.toggleCheckbox }
 			]
 		},
 		{
@@ -249,6 +252,27 @@ export function buildMainMenu(workspace: Workspace): MenuItemConstructorOptions[
 			submenu: [
 				{ command: cmds.toggleWikiLink },
 				{ command: cmds.toggleMDLink }
+			]
+		},
+		{
+			label: 'Highlights',
+			submenu: [
+				{ command: cmds.toggleHighlight },
+				{ type: 'separator' },
+				{ command: cmds.toggleCircleGrayHighlight },
+				{ command: cmds.toggleSquareGrayHighlight },
+				{ command: cmds.toggleCircleYellowHighlight },
+				{ command: cmds.toggleSquareYellowHighlight },
+				{ command: cmds.toggleCircleOrangeHighlight },
+				{ command: cmds.toggleSquareOrangeHighlight },
+				{ command: cmds.toggleCircleRedHighlight },
+				{ command: cmds.toggleSquareRedHighlight },
+				{ command: cmds.toggleCircleGreenHighlight },
+				{ command: cmds.toggleSquareGreenHighlight },
+				{ command: cmds.toggleCircleBlueHighlight },
+				{ command: cmds.toggleSquareBlueHighlight },
+				{ command: cmds.toggleCirclePurpleHighlight },
+				{ command: cmds.toggleSquarePurpleHighlight },
 			]
 		},
 		{ type: 'separator' },

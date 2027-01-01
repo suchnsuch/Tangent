@@ -34,9 +34,18 @@ article.note {
 		&[data-focus="focused"] {
 			opacity: unset;
 
-			.unfocused {
+			.unfocused:not(.unfocused *) { // Don't double up unfocused opacity
 				opacity: .5;	
 			}
+		}
+	}
+	&.focusing {
+		figure:not(.revealed) {
+			opacity: .5;
+			transition: opacity .3s;
+		}
+		figure.revealed .line {
+			opacity: unset !important;
 		}
 	}
 
@@ -388,7 +397,8 @@ article.note {
 	pre {
 		margin: 0;
 		padding: 0 .5em;
-		margin-left: -.5em;
+		margin-left: -.5em; // Counteract the padding so text starts at the same place
+		margin-right: -.5em;
 		overflow: auto;
 		border-radius: var(--borderRadius);
 
@@ -527,13 +537,20 @@ article.note {
 		}
 	}
 
-	.inline-math-container.revealed {
+	.inline-math-container.revealed,
+	.inline-furigana-container.revealed {
 		outline: 2px solid var(--textColor);
 		outline-offset: 4px;
 		border-radius: var(--inputBorderRadius);
 	}
 
-	span.math-source {
+	// Accommodates furigana's larger vertical footprint
+	.inline-furigana-container.revealed {
+		padding-top: .5em;
+	}
+
+	span.math-source,
+	span.furigana-source {
 		font-family: var(--codeFontFamily);
 		color: var(--accentTextColor);
 
@@ -544,6 +561,11 @@ article.note {
 
 	.mathLine {
 		color: var(--codeColor);
+	}
+
+	t-math {
+		// Fixes an issue where the shadow-dom inline math broke using the up & down arrow keys to move to lower lines.
+		display: contents;
 	}
 
 	t-math[block] {
@@ -615,6 +637,10 @@ article.note {
 
 		&.purple {
 			background-color: var(--highlightPurpleBGColor);
+		}
+
+		&.gray {
+			background-color: var(--highlightGrayBGColor);
 		}
 	}
 

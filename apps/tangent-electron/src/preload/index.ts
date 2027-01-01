@@ -1,6 +1,7 @@
 import type WindowApi from 'common/WindowApi'
 import type { UserMessage } from 'common/WindowApi'
 import { contextBridge, ipcRenderer } from 'electron'
+import { getFileUrl } from 'common/fileUrl'
 
 function on(channel:string,  handler: (...args) => void) {
 	ipcRenderer.on(channel, (event, ...args) => {
@@ -80,8 +81,8 @@ const bridge: WindowApi = {
 	},
 
 	window: {
-		close() {
-			ipcRenderer.invoke('window', 'close')
+		close(options?: { canCloseLastWindow?: boolean }) {
+			ipcRenderer.invoke('window', 'close', options)
 		},
 		minimize() {
 			ipcRenderer.invoke('window', 'minimize')
@@ -146,6 +147,9 @@ const bridge: WindowApi = {
 		},
 	},
 	file: {
+		getUrl(filepath, cacheBust) {
+			return getFileUrl(filepath, cacheBust)
+		},
 		onTreeChange(handler) {
 			on('treeChange', handler)
 		},

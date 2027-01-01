@@ -62,6 +62,7 @@ async function getSpellCheckLanguages() {
 	<div class="settingsGroup">
 		<SettingView setting={settings.italicsCharacters} />
 		<SettingView setting={settings.boldCharacters} />
+		<SettingView setting={settings.defaultTodoCompleteChar} />
 		<SettingView setting={settings.autoSetChildListGlyphs} />
 		<SettingView setting={settings.allowInterTextUnderscoreFormatting} />
 		<SettingView setting={settings.smartParagraphBreaks} />
@@ -102,7 +103,9 @@ async function getSpellCheckLanguages() {
 		<SettingView setting={settings.noteCodeBlockDarkTheme}
 			getValues={workspace.api.theme.getCodeThemes}
 			includeDefault={false}/>
-		</div>
+		<SettingView setting={settings.noteCodeTabWidth}
+			name="Tab Width"/>
+	</div>
 	<div class="settingsGroup">
 		<SettingView setting={settings.letCodeExpand} />
 		<SettingView setting={settings.allowUnknownHTMLTags} />

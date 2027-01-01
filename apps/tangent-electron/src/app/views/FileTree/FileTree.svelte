@@ -18,6 +18,8 @@ import { queryFileType } from 'common/dataTypes/QueryInfo'
 import NodeIcon from '../smart-icons/NodeIcon.svelte'
 import NodeTooltip from '../node-views/NodeTooltip.svelte'
 import { EmbedFile } from 'app/model'
+import { itemIdClass } from './fileTree'
+import { releaseAutoFocusLock, takeAutoFocusLock } from 'app/utils/focus'
 
 let workspace = getContext('workspace') as Workspace
 
@@ -35,6 +37,7 @@ let focusedItem: TreeNode = null
 
 $: {
 	if (renameElement) {
+		takeAutoFocusLock()
 		renameElement.focus()
 		getSelection().selectAllChildren(renameElement)
 	}
@@ -71,10 +74,6 @@ function itemClass(item: TreeNode) {
 	}
 
 	return result
-}
-
-function itemIdClass(item: WorkspaceTreeNode) {
-	return 'Item_' + item.localId
 }
 
 function itemChildrenClass(item: WorkspaceTreeNode) {
@@ -129,6 +128,47 @@ function itemContext(event: MouseEvent, item: TreeNode) {
 			}
 		})
 	}
+
+	menu.push(
+		{ type: 'separator' },
+		{
+			label: 'Open to the Right',
+			accelerator: 'CommandOrControl+Enter',
+			toolTip: `Opens "${item.name}" in a new pane to the right of the current pane.`,
+			click() {
+				workspace.navigateTo({
+					target: item,
+					origin: 'current',
+					direction: 'out'
+				})
+			}
+		},
+		{
+			label: 'Open to the Left',
+			accelerator: 'CommandOrControl+Alt+Enter',
+			toolTip: `Opens "${item.name}" in a new pane to the left of the current pane.`,
+			click: () => {
+				workspace.navigateTo({
+					target: item,
+					origin: 'current',
+					direction: 'in'
+				})
+			}
+		},
+		{
+			label: 'Open as Current',
+			accelerator: 'CommandOrControl+Shift+Enter',
+			toolTip: `Replaces the current pane with "${item.name}."`,
+			click: () => {
+				workspace.navigateTo({
+					target: item,
+					origin: 'current',
+					direction: 'replace'
+				})
+			}
+		},
+		{ type: 'separator' }
+	)
 
 	if (item.fileType !== 'tag') {
 
@@ -205,6 +245,7 @@ function onRenameKeydown(event: KeyboardEvent) {
 
 function onRenameBlur(event: Event) {
 	renameTarget = null
+	releaseAutoFocusLock()
 }
 
 function showFileType(item: TreeNode) {
@@ -321,7 +362,19 @@ function onKeydown(event: KeyboardEvent, item: TreeNode) {
 	const target = event.target as HTMLElement
 	const isOpen = directoryView.isItemOpen(item)
 
-	if (index > 0 && (event.key === 'ArrowUp' || event.key === 'ArrowLeft' && !isOpen)) {
+	if (index > 0 && event.key === 'ArrowLeft' && !isOpen) {
+		const parent = directoryView.store.getParent(item)
+		if (parent) {
+			const parentElement = container.querySelector('.' + itemIdClass(parent as WorkspaceTreeNode))
+			if (parentElement instanceof HTMLElement) {
+				parentElement.focus()
+				event.preventDefault()
+				return
+			}
+		}
+	}
+
+	if (index > 0 && event.key === 'ArrowUp') {
 		const previous = isModKey(event) ? target.parentElement.firstElementChild : target.previousElementSibling
 		if (previous instanceof HTMLElement) {
 			previous.focus()
@@ -338,7 +391,7 @@ function onKeydown(event: KeyboardEvent, item: TreeNode) {
 		}
 	}
 
-	if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+	if (event.key === 'ArrowLeft' && isOpen || event.key === 'ArrowRight' && !isOpen) {
 		directoryView.toggleOpen(item)
 		event.preventDefault()
 		return

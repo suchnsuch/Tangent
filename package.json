@@ -6,11 +6,13 @@
 	"type": "module",
 	"scripts": {
 		"test": "npm run test --workspaces --if-present",
-		"build": "npm run build --workspaces --if-present"
+		"build": "npm run build --workspaces --if-present",
+		"build:tangent-electron": "npm run build --workspace=lib/typewriter --workspace=packages/tangent-query-parser --workspace=packages/tangent-html-to-markdown --workspace=apps/tangent-electron"
 	},
 	"author": "Taylor Hadden",
 	"license": "Apache-2.0",
 	"workspaces": [
+		"lib/typewriter-document",
 		"lib/typewriter",
 		"packages/tangent-query-parser",
 		"packages/tangent-html-to-markdown",
@@ -19,7 +21,9 @@
 		"apps/tangent-test-workspace-generator"
 	],
 	"devDependencies": {
-		"@vitest/browser": "^4.0.16",
-		"vitest": "^4.0.16"
+		"@vitest/browser": "^5.0.5",
+		"rollup-plugin-visualizer": "^7.1.1",
+		"typescript": "^6.0.3",
+		"vitest": "^5.0.5"
 	}
 }

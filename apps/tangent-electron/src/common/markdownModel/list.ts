@@ -14,8 +14,9 @@ const largeUnorderedGlyphs = '*\u2022\u204C\u204D\u25D8\u2765\u29BE\u29BF\u25C9'
  * U+29bf ⦿	(Circled Bullet)
  * U+25c9 ◉	(Fisheye (Japanese Bullet)) */
  
-const standardUnorderedGlyphs = '-+\u2023\u2043\u2219\u22C5\u25E6\u2619\u2767'
-/* U+2219 ∙	(Bullet Operator)
+const standardUnorderedGlyphs = '-+\u00B7\u2023\u2043\u2219\u22C5\u25E6\u2619\u2767'
+/* U+00b7 ·	(Middle Dot)
+ * U+2219 ∙	(Bullet Operator)
  * U+22C5 ⋅	(Dot Operator)
  * U+2023 ‣	(Triangular Bullet)
  * U+2043 ⁃	(Hyphen Bullet)
@@ -43,7 +44,7 @@ const unorderedGlyphMatcher = `(?:${[...standardUnorderedGlyphs + largeUnordered
  * 8: Checkbox on top of list
  */
 export const listMatcher = new RegExp(
-	`^([ \\t]*)((${unorderedGlyphMatcher})|((\\d+)|([a-z])|([A-Z]))[\\.\\)])( \\[[ x\\-]?\\])? `
+	`^([ \\t]*)((${unorderedGlyphMatcher})|((\\d+)|([a-z])|([A-Z]))[\\.\\)])( \\[[ x+\\-]?\\])? `
 )
 
 /**
@@ -54,7 +55,7 @@ export const listMatcher = new RegExp(
  */
 export const numericGlyphMatcher = /(\d+)|([a-z])|([A-Z])/
 
-export const checkboxMatcher = /\[([x\- ]?)\]/
+export const checkboxMatcher = /\[([x+\- ]?)\]/
 
 export enum ListForm {
 	Unordered,
@@ -124,7 +125,7 @@ export namespace ListDefinition {
 }
 
 function checkboxGlyphToTodoState(glyph: string): TodoState {
-	if (glyph.includes('x')) {
+	if (glyph.includes('x') || glyph.includes('+')) {
 		return 'checked'
 	}
 	else if (glyph.includes('-')) {
