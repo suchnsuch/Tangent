@@ -17,7 +17,6 @@ interface ToggleCheckboxCommandContext extends CommandContext {
 	view?: NoteViewState
 	editor?: MarkdownEditor
 	selection?: EditorRange
-
 }
 
 export class ToggleCheckboxCommand extends WorkspaceCommand {

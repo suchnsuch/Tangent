@@ -8,7 +8,7 @@ import MarkdownEditor from './MarkdownEditor'
 import { Workspace } from 'app/model'
 import { getSelectedLines, lineToText } from 'common/typewriterUtils'
 import { ShortcutEvent } from 'typewriter-editor'
-import { shiftGroup, shiftLines, toggleBold, toggleCheckbox, toggleItalic, toggleLineComment, toggleLink, toggleWikiLink } from './editorActions'
+import { shiftGroup, shiftLines, toggleBold, toggleCheckbox, toggleItalic, toggleLineComment, toggleLink, toggleList, toggleWikiLink } from './editorActions'
 
 let editor: MarkdownEditor
 const waitTime = 10
@@ -593,6 +593,69 @@ C. And this again`)
 A. This too
 B. And this again`)
 		})
+	})
+
+	describe('enlist', () => {
+		it('should remove checkboxes and changes the list indicator', async () => {
+			editor.doc = markdownToTextDocument(`
+- [x] 1
+- [] 2
+- [x] 3
+- [ ] 4`)
+			toggleList(editor, [1, 7 * 4], {})
+			await wait(waitTime)
+			expect(editor.getText()).toEqual(`
+- 1
+- 2
+- 3
+- 4`)
+		})
+
+		it('should changes the list indicator', async () => {
+			editor.doc = markdownToTextDocument(`
+- 1
+- 2
+- 3
+- 4`)
+			toggleList(editor, [1, 7 * 4], {})
+			await wait(waitTime)
+			expect(editor.getText()).toEqual(`
+1
+2
+3
+4`)
+		})
+
+		it('should add list indicator', async () => {
+			editor.doc = markdownToTextDocument(`
+1
+2
+3
+4`)
+			toggleList(editor, [1, 7 * 4], {defaultListDelimiter: '*'})
+			await wait(waitTime)
+			expect(editor.getText()).toEqual(`
+* 1
+* 2
+* 3
+* 4`)
+		})
+
+	it('should fix missing list', async () => {
+			editor.doc = markdownToTextDocument(`
+- 1
+2
+3
+- 4`)
+			toggleList(editor, [1, 7 * 4], {defaultListDelimiter: '*'})
+			await wait(waitTime)
+			expect(editor.getText()).toEqual(`
+- 1
+- 2
+- 3
+- 4`)
+		})
+
 	})
 
 	describe('Checkboxes', () => {

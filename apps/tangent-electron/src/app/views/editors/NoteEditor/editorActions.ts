@@ -5,7 +5,7 @@ import { type HrefFormedLink } from 'common/indexing/indexTypes'
 import { findLinkAround, linkTextFromLink, matchMarkdownLink, matchWikiLink, resolveLink, workspaceLinkToMarkdownLink, workspaceLinkToWikiLink, type WorkspaceLink } from 'common/markdownModel/links'
 import { getLineFormattingPrefix } from 'common/markdownModel/line'
 import { repeatString } from '@such-n-such/core'
-import { findSectionLines } from 'common/markdownModel/sections'
+import { compareSectionDepth, findSectionLines } from 'common/markdownModel/sections'
 import { numberOf } from 'common/stringUtils'
 import { getAutoChild, getDelimiterForGlyph, getGlyphForNumber, ListForm, listMatcher, matchList, splitCheckboxGlyphs, type ListDefinition } from 'common/markdownModel/list'
 import { indentMatcher } from 'common/markdownModel/matches'
@@ -570,6 +570,7 @@ type ToggleCheckboxOptions = {
 	target?: ToggleCheckboxTarget
 }
 
+
 export function toggleCheckbox(editor: Editor, selection: EditorRange, options?: ToggleCheckboxOptions) {
 	let addedCharactersCountEachLine: number[] = []
 
@@ -676,6 +677,104 @@ export function toggleCheckbox(editor: Editor, selection: EditorRange, options?:
 	])
 	change.apply()
 }
+
+
+type ToggleListTarget = 'add'|'checkbox'|'clear'|'unify'
+type ToggleListOptions = {
+	defaultListDelimiter?: string
+	target?: ToggleListTarget
+}
+
+export function toggleList(editor: Editor, selection: EditorRange, options?: ToggleListOptions) {
+	let addedCharactersCountEachLine: number[] = []
+
+	const defaultListDelimiter = options?.defaultListDelimiter ?? '-'
+	let curretListStr = defaultListDelimiter
+	let target = options?.target ?? 'unify'
+
+	const { doc, change } = editor
+	const [selectionStart, selectionEnd] = normalizeRange(selection)
+
+	const lineRanges = doc.getLineRanges([selectionStart, selectionEnd])
+
+	if (target === 'unify') {
+		// Check all lines to determine what the actual action should be
+		for (const lineRange of lineRanges) {
+			const line = doc.getText(lineRange)
+			if (!line.trim().length) continue // Skip empty lines
+
+			const match = line.match(listMatcher)
+			if (match) { // if the line was checkbox, toggle the state
+				const checkBoxStr = match[8]
+				const listStr = match[3]
+				curretListStr = listStr
+				if (checkBoxStr) {
+					target = 'checkbox'
+					break
+				}
+			}
+			else {
+				target = 'add'
+				break
+			}
+		}
+
+		if (target === 'unify') target = 'clear' // All lines were checked, so we will uncheck them
+	}
+
+	const glyph = `${curretListStr} `
+
+	for (const lineRange of lineRanges) {
+		const [lineStart, lineEnd] = lineRange
+		const line = doc.getText(lineRange)
+		const match = line.match(listMatcher)
+
+		let addedCharactersCount = 0
+		function deleteRange(start,end) {
+			change.delete([start,end])
+			addedCharactersCount += start-end
+		}
+		function insertGlyph(start,glyph) {
+			change.insert(start, glyph)
+			addedCharactersCount += glyph.length
+		}
+
+		if (!line.trim().length) continue // Skip empty lines
+		if (match) { // if the line was list
+			const listIndicatorStr = match[2]
+			const listStart = match.index + match[0].indexOf(listIndicatorStr)
+			const listHead = lineStart + listStart + 1 // start of list indicator
+			const listTail = listHead + listIndicatorStr.length - 1 // end of list indicator
+			const checkBoxStr = match[8]
+			
+			if (checkBoxStr && (target == 'checkbox')) { // if there was already a checkbox
+				const checkboxStart = match.index + match[0].indexOf(checkBoxStr)
+				const checkboxHead = lineStart + checkboxStart + 1 // the index of [
+				const checkboxTail = checkboxHead + checkBoxStr.length - 1 // the index of ]
+				insertGlyph(listHead-1, glyph)
+				deleteRange(listHead-1, checkboxTail+1)
+			}
+			else if (target == 'clear') {
+				deleteRange(listHead-1, listTail+1)
+			}
+		}
+		else { // normal line
+			if (target == 'add'){
+				const firstNonSpaceIndex = line.length - line.trimStart().length
+				insertGlyph(lineStart + firstNonSpaceIndex, glyph)
+			}
+		}
+
+		addedCharactersCountEachLine.push(addedCharactersCount)
+	}
+
+	change.select([
+		selectionStart + addedCharactersCountEachLine[0],
+		selectionEnd + addedCharactersCountEachLine.reduce((a,b) => a+b, 0)
+	])
+	change.apply()
+}
+
 
 export function setLinePrefix(editor: MarkdownEditor, selection: EditorRange, newPrefix: string, event?: Event) {
 	const { doc } = editor
