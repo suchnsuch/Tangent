@@ -45,6 +45,36 @@ test('New Note', async ({ tangent, workspace }) => {
 	})
 })
 
+test('Command palette blocks workspace shortcuts until it closes', async ({ tangent }) => {
+	const window = await tangent.firstWindow()
+	const { keyboard } = window
+
+	for (const name of ['First', 'Second']) {
+		await window.shortcut('Mod+N')
+		await keyboard.type(name)
+		await keyboard.press('Enter')
+		await keyboard.type(name + ' note')
+	}
+
+	await window.shortcut('Mod+P')
+	const input = window.page.locator('.modal input')
+	await expect(input).toBeFocused()
+	await window.shortcut('Mod+Shift+[')
+	await expect(window.locateCurrentNoteTitle()).toHaveText('Second')
+	await window.shortcut('Mod+N')
+	await keyboard.type('Daily')
+	await expect(input).toHaveValue('> Daily')
+	await expect(window.locateCurrentNoteBody()).toHaveText('Second note')
+
+	await window.shortcut('Mod+O')
+	await expect(input).toHaveValue('Daily')
+	await keyboard.press('Escape')
+	await expect(input).not.toBeVisible()
+	await expect(window.locateCurrentNoteBody()).toBeFocused()
+	await window.shortcut('Mod+Shift+[')
+	await expect(window.locateCurrentNoteTitle()).toHaveText('First')
+})
+
 test('New Daily Note', async ({ tangent, workspace }) => {
 	const window = await tangent.firstWindow()
 	const { keyboard } = window
